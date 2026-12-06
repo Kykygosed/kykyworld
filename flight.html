@@ -29,6 +29,8 @@ footer .lab{color:var(--dim)}#evt{font-weight:600;transition:color .6s}#evt.new{
 #status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
 #status i{width:8px;height:8px;border-radius:50%;background:var(--bad)}#status.live i{background:var(--ok)}
 #dots{display:flex;gap:8px;margin-left:20px}#dots button{width:28px;height:4px;border:0;border-radius:2px;background:#ffffff2e;cursor:pointer}#dots button.on{background:var(--brass)}
+#hor,#roll{transition:transform .22s linear;transform-box:view-box;transform-origin:0 0}
+.plmk{transition:transform .25s linear}
 #map{height:100%;border-radius:14px;border:1px solid var(--line);background:#0b1220}
 .leaflet-container{font-family:Manrope}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 24px;min-height:0}
@@ -144,7 +146,7 @@ const n = (v, d = 0) => v == null || isNaN(v) ? '--' : Number(v).toFixed(d);
 const sp = v => v == null || isNaN(v) ? '--' : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + sp(Math.abs(v));
 let started = false;
-$('startBtn').onclick = () => { started = true; $('start').remove(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
+$('startBtn').onclick = () => { started = true; $('start').remove(); const v = $('voice'); v.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; v.play().catch(() => {}); if (!PILOT && window.registerCabin) registerCabin(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
 
 // ---------- Pages ----------
 let page = 0;
@@ -158,7 +160,7 @@ const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 12 }).addTo(map);
 L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12 }).addTo(map);
 const planeSvg = '<div class="pl" style="width:40px;height:40px;transition:transform .6s"><svg width="40" height="40" viewBox="0 0 24 24"><path fill="#c8a96b" stroke="#0b0f14" stroke-width=".7" d="M12 1l2 7 9 5v2l-9-2-1 5 3 2v1l-5-1-5 1v-1l3-2-1-5-9 2v-2l9-5z"/></svg></div>';
-const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: '', html: planeSvg, iconSize: [40, 40], iconAnchor: [20, 20] }) });
+const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: 'plmk', html: planeSvg, iconSize: [40, 40], iconAnchor: [20, 20] }) });
 const trail = L.polyline([], { color: '#6fcf97', weight: 3 }).addTo(map);
 const routeLine = L.polyline([], { color: '#c8a96b', weight: 2, dashArray: '6 8', opacity: .8 }).addTo(map);
 let plan = null, pos = null, first = true, gs = 0;
@@ -184,18 +186,18 @@ function eta() {
 
 // ---------- Vol (2 s) ----------
 let lastRx = 0;
+function moveMap(lat, lon, hdg) {
+  pos = [lat, lon]; if (!planeMk._map) planeMk.addTo(map);
+  planeMk.setLatLng(pos); planeMk.getElement().firstChild.style.transform = `rotate(${hdg || 0}deg)`;
+  const t = trail.getLatLngs(), l = t[t.length - 1]; if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
+  if (first && !plan) { map.setView(pos, 7); first = false; } eta();
+}
 db.ref('flight').on('value', s => {
   const f = s.val(); if (!f) return; lastRx = Date.now(); gs = f.gs_kt || 0;
   $('alt').textContent = sp(f.alt_ft) + ' ft'; $('gs').textContent = n(f.gs_kt) + ' kt'; $('hdg').textContent = n(f.hdg) + '°';
   $('temp').textContent = n(f.temp_c) + ' °C'; $('wind').textContent = `${n(f.wind_dir)}° / ${n(f.wind_kt)} kt`;
   $('press').textContent = n(f.press_hpa) + ' hPa'; $('vis').textContent = f.vis_m == null ? '--' : (f.vis_m / 1000).toFixed(0) + ' km';
   $('precip').textContent = { none: 'Aucune', rain: 'Pluie', snow: 'Neige' }[f.precip] || '--'; $('simutc').textContent = f.sim_utc;
-  if (f.lat != null) {
-    pos = [f.lat, f.lon]; if (!planeMk._map) planeMk.addTo(map);
-    planeMk.setLatLng(pos); planeMk.getElement().firstChild.style.transform = `rotate(${f.hdg || 0}deg)`;
-    const t = trail.getLatLngs(), l = t[t.length - 1]; if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
-    if (first && !plan) { map.setView(pos, 7); first = false; } eta();
-  }
 });
 setInterval(() => {
   const d = new Date(), o = { hour: '2-digit', minute: '2-digit' };
@@ -214,8 +216,8 @@ setInterval(() => {
 })();
 function pfd(v) {
   const ias = v.ias || 0, alt = v.alt || 0, h = v.hdg || 0;
-  $('hor').setAttribute('transform', `rotate(${-(v.bank || 0)}) translate(0 ${(v.pitch || 0) * 5})`);
-  $('roll').setAttribute('transform', `rotate(${-(v.bank || 0)})`);
+  $('hor').style.transform = `rotate(${-(v.bank || 0)}deg) translateY(${(v.pitch || 0) * 5}px)`;
+  $('roll').style.transform = `rotate(${-(v.bank || 0)}deg)`;
   let s = ''; for (let k = Math.floor((ias - 80) / 10) * 10; k <= ias + 80; k += 10) { if (k < 0) continue; const y = -(k - ias) * 2; s += `<line x1="-126" x2="-120" y1="${y}" y2="${y}"/>` + (k % 20 ? '' : `<text x="-132" y="${y + 4}" text-anchor="end">${k}</text>`); } $('tIasG').innerHTML = s;
   s = ''; for (let k = Math.floor((alt - 800) / 100) * 100; k <= alt + 800; k += 100) { const y = -(k - alt) * 0.2; s += `<line x1="120" x2="126" y1="${y}" y2="${y}"/>` + (k % 200 ? '' : `<text x="132" y="${y + 4}">${k}</text>`); } $('tAltG').innerHTML = s;
   s = ''; for (let k = Math.floor((h - 50) / 10) * 10; k <= h + 50; k += 10) { const x = (k - h) * 4, a = ((k % 360) + 360) % 360, c = { 0: 'N', 90: 'E', 180: 'S', 270: 'O' }[a]; s += `<line x1="${x}" x2="${x}" y1="160" y2="${a % 30 ? 166 : 170}"/><text x="${x}" y="190" text-anchor="middle">${c || String(a / 10).padStart(2, '0')}</text>`; } $('tHdgG').innerHTML = s;
@@ -223,7 +225,7 @@ function pfd(v) {
   $('vVs').textContent = 'V/S ' + sg(Math.round((v.vs || 0) / 10) * 10);
   $('yk').style.left = 50 + (v.yoke_x || 0) * 50 + '%'; $('yk').style.top = 50 - (v.yoke_y || 0) * 50 + '%'; $('rd').style.left = 50 + (v.rudder || 0) * 50 + '%';
 }
-db.ref('live').on('value', s => { const v = s.val(); if (v) { lastRx = Date.now(); pfd(v); } });
+db.ref('live').on('value', s => { const v = s.val(); if (!v) return; lastRx = Date.now(); gs = v.gs || 0; pfd(v); if (v.lat != null) moveMap(v.lat, v.lon, v.hdg_true); });
 
 // ---------- Moteurs + pilote automatique ----------
 db.ref('systems').on('value', s => {
@@ -255,61 +257,68 @@ db.ref('switches').on('value', s => {
   prev = { seatbelt: !!v.seatbelt, no_smoking: !!v.no_smoking };
 });
 
-// ---------- PA Announcement (WebRTC, signalisation via Firebase) ----------
-const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-const pa = db.ref('pa'); let pc = null, mic = null;
-function closePC() { $('badge').style.display = 'none'; if (pc) { pc.close(); pc = null; } if (mic) { mic.getTracks().forEach(t => t.stop()); mic = null; } }
-const addIce = c => pc && pc.addIceCandidate(c).catch(() => {});
+// ---------- PA Announcement (WebRTC : une connexion par écran cabine) ----------
+// Pour un accès hors de votre réseau local, ajoutez un serveur TURN personnel ici.
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }] };
+const pa = db.ref('pa'), KIDS = ['offers', 'answers', 'pIce', 'cIce', 'chime'];
+const addIce = (pc, c) => pc.addIceCandidate(c).catch(() => {});
 
 if (PILOT) {
   const b = $('pa'); b.style.display = 'block';
   const setBtn = (c, t) => { b.className = 'cta ' + c; b.textContent = t; };
-  const stopListen = () => ['answer', 'chimeDone', 'cabinIce'].forEach(k => pa.child(k).off());
-  const clear = () => ['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].forEach(k => pa.child(k).remove());
-  async function startPA() {
-    if (pc) return;
-    let m; try { m = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return setBtn('', 'Micro indisponible (ouvrir via localhost)'); }
-    if (pc) { m.getTracks().forEach(t => t.stop()); return; }
-    mic = m; const track = mic.getAudioTracks()[0]; track.enabled = false;
-    stopListen(); await Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => pa.child(k).remove()));
-    pc = new RTCPeerConnection(ICE); pc.addTrack(track, mic);
-    pc.onicecandidate = e => e.candidate && pa.child('pilotIce').push(e.candidate.toJSON());
-    pa.child('answer').on('value', async s => {
-      const a = s.val(); if (!a || !pc || pc.currentRemoteDescription) return;
-      await pc.setRemoteDescription(a); pa.child('cabinIce').on('child_added', c => addIce(c.val()));
-    });
-    pa.child('chimeDone').on('value', s => { if (s.val() && mic) { track.enabled = true; setBtn('live', 'En direct — Terminer'); } });
+  let pcs = {}, mic = null, active = false, done = {}, tMic = null;
+  async function call(id) {
+    if (pcs[id] || !mic) return;
+    const pc = pcs[id] = new RTCPeerConnection(ICE);
+    mic.getTracks().forEach(t => pc.addTrack(t, mic));
+    pc.onicecandidate = e => e.candidate && pa.child('pIce/' + id).push(e.candidate.toJSON());
     const o = await pc.createOffer(); await pc.setLocalDescription(o);
-    await pa.child('offer').set({ type: o.type, sdp: o.sdp, ts: Date.now() });
-    setBtn('wait', 'Carillon en cours…');
+    await pa.child('offers/' + id).set({ type: o.type, sdp: o.sdp });
+    pa.child('answers/' + id).on('value', async s => {
+      const a = s.val(); if (!a || pc.currentRemoteDescription || pc.signalingState === 'closed') return;
+      await pc.setRemoteDescription(a); pa.child('cIce/' + id).on('child_added', c => addIce(pc, c.val()));
+    });
+    pa.child('chime/' + id).on('value', s => { if (s.val()) { done[id] = 1; if (Object.keys(pcs).every(k => done[k])) openMic(); } });
   }
-  function stopPA() { stopListen(); closePC(); clear(); setBtn('', 'PA Announcement'); }
-  b.onclick = () => pa.child('cmd').set({ active: !pc, ts: Date.now() });
+  function openMic() { clearTimeout(tMic); if (!mic || !active) return; mic.getAudioTracks()[0].enabled = true; setBtn('live', 'En direct — Terminer'); }
+  async function startPA() {
+    if (active) return; active = true;
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { active = false; return setBtn('', 'Micro indisponible (ouvrir via localhost)'); }
+    mic.getAudioTracks()[0].enabled = false; done = {};
+    await Promise.all(KIDS.map(k => pa.child(k).remove()));
+    pa.child('cabins').on('child_added', s => call(s.key));
+    tMic = setTimeout(openMic, 7000); setBtn('wait', 'Carillon en cours…');
+  }
+  function stopPA() {
+    active = false; clearTimeout(tMic); pa.child('cabins').off();
+    Object.keys(pcs).forEach(id => { ['answers', 'chime', 'cIce'].forEach(k => pa.child(k + '/' + id).off()); pcs[id].close(); });
+    pcs = {}; if (mic) { mic.getTracks().forEach(t => t.stop()); mic = null; }
+    KIDS.forEach(k => pa.child(k).remove()); setBtn('', 'PA Announcement');
+  }
+  b.onclick = () => pa.child('cmd').set({ active: !active, ts: Date.now() });
   let firstCmd = true;  // ignore l'ancien état au chargement
-  pa.child('cmd').on('value', s => {
-    if (firstCmd) { firstCmd = false; return; }
-    const c = s.val(); c && c.active ? startPA() : stopPA();
-  });
+  pa.child('cmd').on('value', s => { if (firstCmd) { firstCmd = false; return; } const c = s.val(); c && c.active ? startPA() : stopPA(); });
 } else {
-  let chimeT;
-  pa.child('offer').on('value', async s => {
-    const o = s.val(); closePC();
+  const ME = Math.random().toString(36).slice(2, 8); let pc = null, chimeT;
+  const closeCab = () => { $('badge').style.display = 'none'; if (pc) { pc.close(); pc = null; } pa.child('pIce/' + ME).off(); };
+  window.registerCabin = () => { const me = pa.child('cabins/' + ME); db.ref('.info/connected').on('value', s => { if (s.val()) { me.onDisconnect().remove(); me.set(Date.now()); } }); };
+  pa.child('offers/' + ME).on('value', async s => {
+    const o = s.val(); closeCab(); clearTimeout(chimeT);
     if (!o || !started) return;
-    const t = $('tritone'); t.currentTime = 0;
-    t.play().catch(() => pa.child('chimeDone').set(true));
-    clearTimeout(chimeT); chimeT = setTimeout(() => pc && pa.child('chimeDone').set(true), ((isFinite(t.duration) && t.duration) || 4) * 1000 + 1200);
-    pc = new RTCPeerConnection(ICE);
-    pc.onconnectionstatechange = () => { if (pc && pc.connectionState === 'connected') $('badge').style.display = 'block'; };
-    pc.ontrack = e => { $('voice').srcObject = e.streams[0]; $('voice').play(); };
-    pc.onicecandidate = e => e.candidate && pa.child('cabinIce').push(e.candidate.toJSON());
-    await pc.setRemoteDescription(o);
-    pa.child('pilotIce').on('child_added', c => addIce(c.val()));
-    const a = await pc.createAnswer(); await pc.setLocalDescription(a);
-    pa.child('answer').set({ type: a.type, sdp: a.sdp });
+    const t = $('tritone'); t.currentTime = 0; t.play().catch(() => pa.child('chime/' + ME).set(true));
+    chimeT = setTimeout(() => pc && pa.child('chime/' + ME).set(true), ((isFinite(t.duration) && t.duration) || 4) * 1000 + 1200);
+    const p = pc = new RTCPeerConnection(ICE);
+    p.onconnectionstatechange = () => { if (p.connectionState === 'connected') $('badge').style.display = 'block'; };
+    p.ontrack = e => { const v = $('voice'); v.srcObject = e.streams[0]; v.play().catch(() => {}); };
+    p.onicecandidate = e => e.candidate && pa.child('cIce/' + ME).push(e.candidate.toJSON());
+    await p.setRemoteDescription(o);
+    pa.child('pIce/' + ME).on('child_added', c => addIce(p, c.val()));
+    const a = await p.createAnswer(); await p.setLocalDescription(a);
+    pa.child('answers/' + ME).set({ type: a.type, sdp: a.sdp });
   });
-  $('tritone').onended = () => { if (pc) pa.child('chimeDone').set(true); };
+  $('tritone').onended = () => { if (pc) pa.child('chime/' + ME).set(true); };
 }
-
 </script>
 </body>
 </html>
