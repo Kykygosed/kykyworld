@@ -104,6 +104,20 @@ button.cta.ico{font-size:20px;line-height:1;padding:10px 14px}
 #sheet input,#sheet textarea{width:100%;font:500 15px Manrope;color:var(--txt);background:#0b0f14;border:1px solid #ffffff2a;border-radius:10px;padding:12px;margin-bottom:10px;resize:vertical}
 #sheet .shm{font-size:13px;color:var(--brass);min-height:1.4em;margin-top:12px}
 #sheet .acts{display:flex;gap:8px}#sheet .acts .gb{flex:1}
+
+#land{position:fixed;inset:0;z-index:1800;background:#000c;display:none;align-items:center;justify-content:center;padding:12px;--gc:var(--brass)}
+#land[data-g=good]{--gc:var(--ok)}#land[data-g=bad]{--gc:var(--bad)}
+#land .lc{position:relative;width:min(860px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--gc);border-radius:20px;padding:clamp(14px,3vh,30px) clamp(16px,3vw,34px)}
+#lx{position:absolute;top:10px;right:14px;background:none;border:0;color:var(--dim);font-size:22px;cursor:pointer}
+#land .lh{display:flex;flex-direction:column;gap:2px;margin-bottom:clamp(8px,2vh,18px)}
+#land .lt{font:600 clamp(22px,4vh,32px) 'Cormorant Garamond',serif;color:var(--brass)}#lRoute{font-size:13px;color:var(--dim)}
+#land .lb{display:flex;align-items:center;justify-content:space-around;gap:clamp(12px,3vw,40px);flex-wrap:wrap;margin-bottom:clamp(10px,2.4vh,22px)}
+#lGrade{display:flex;flex-direction:column;align-items:center;line-height:1}
+#lL{font:700 clamp(64px,16vh,128px) 'Cormorant Garamond',serif;color:var(--gc)}#lLab{font-size:clamp(15px,2.4vh,20px);font-weight:700;margin-top:4px}#lSc{font-size:13px;color:var(--dim);margin-top:4px}
+#land .lm{display:flex;flex-direction:column;align-items:center}#lFpm{font:600 clamp(52px,13vh,104px) 'Cormorant Garamond',serif;line-height:1;color:var(--gc)}#land .lm span{font-size:13px;color:var(--dim)}
+#lStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:clamp(8px,1.6vh,14px)}
+#lStats div{background:#ffffff0a;border-radius:10px;padding:10px 12px}#lStats b{display:block;font-size:clamp(16px,2.6vh,20px);font-weight:700;white-space:nowrap}#lStats span{font-size:11px;color:var(--dim)}
+#lRem{list-style:none;padding:0;margin-top:12px;font-size:13px;color:var(--bad);display:flex;flex-direction:column;gap:4px}
 </style>
 </head>
 <body>
@@ -171,11 +185,15 @@ button.cta.ico{font-size:20px;line-height:1;padding:10px 14px}
 </footer>
 <div id="badge">Annonce en cours</div>
 <div id="pabox"><small id="padiag"></small><div id="pabtns"><button class="cta sm" id="bAnn">Annonces</button><button class="cta sm" id="bDiv">Déroutement</button><button class="cta sm ico" id="bGear" title="Pannes (SimConnect)" aria-label="Pannes">⚙</button><button class="cta" id="pa">PA Announcement</button></div></div>
+<div id="land"><div class="lc"><button id="lx" aria-label="Fermer">✕</button>
+  <div class="lh"><span class="lt">Atterrissage</span><span id="lRoute"></span></div>
+  <div class="lb"><div id="lGrade"><b id="lL"></b><span id="lLab"></span><small id="lSc"></small></div><div class="lm"><b id="lFpm"></b><span>ft/min à l’impact</span></div></div>
+  <div id="lStats"></div><ul id="lRem"></ul></div></div>
 <div id="sheet"><div class="sh"><div class="shh"><b id="shT"></b><button id="shX" aria-label="Fermer">✕</button></div><div id="shB"></div></div></div>
 <audio id="chime" src="chime.mp3" preload="auto"></audio>
 <audio id="tritone" src="tritone.mp3" preload="auto"></audio>
 <audio id="voice" autoplay></audio>
-<audio id="music" src="boarding_music.m4a" loop preload="auto"></audio>
+<audio id="music" src="annonces/boarding_music.m4a" loop preload="auto"></audio>
 <audio id="ann" preload="auto"></audio>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -317,12 +335,12 @@ db.ref('switches').on('value', s => {
 // Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
 // Plusieurs écrans cabine peuvent donc être ouverts en même temps, sans se marcher dessus.
 const ANN = {
-  brief_fr: { src: 'briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
-  brief_en: { src: 'briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
-  desc_fr: { src: 'descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
-  desc_en: { src: 'descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
-  div_fr: { src: 'diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
-  div_en: { src: 'diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
+  brief_fr: { src: 'annonces/briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
+  brief_en: { src: 'annonces/briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
+  desc_fr: { src: 'annonces/descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
+  desc_en: { src: 'annonces/descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
+  div_fr: { src: 'annonces/diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
+  div_en: { src: 'annonces/diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
 };
 const ICE = { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
@@ -543,6 +561,35 @@ if (PILOT) {
   let firstRes = true;
   db.ref('ctl/result').on('value', s => { if (firstRes) { firstRes = false; return; } const r = s.val(); if (r) msg((r.ok ? '✓ ' : '✗ ') + r.msg); });
 }
+
+// ---------- Écran d'atterrissage (rapport publié par flight_bridge.py) ----------
+let landTimer = null, firstLand = true, lastLand = null;
+const hideLand = () => { clearTimeout(landTimer); $('land').style.display = 'none'; };
+$('lx').onclick = hideLand; $('land').onclick = e => { if (e.target === $('land')) hideLand(); };
+function showLand(r) {
+  const dur = r.dur_min >= 60 ? `${Math.floor(r.dur_min / 60)} h ${String(r.dur_min % 60).padStart(2, '0')}` : `${r.dur_min} min`;
+  const nf = n => Number(n).toLocaleString('fr-FR');
+  const stats = [
+    ['Durée de vol', dur], ['Distance', r.dist_nm != null && nf(r.dist_nm) + ' nm'], ['Altitude max', r.maxalt != null && nf(r.maxalt) + ' ft'],
+    ['Vitesse à l’impact', r.ias != null && r.ias + ' kt'], ['Vitesse sol', r.gs != null && r.gs + ' kt'],
+    ['Facteur de charge', r.g != null && r.g.toFixed(2) + ' G'], ['Assiette', r.pitch != null && (r.pitch > 0 ? '+' : '') + r.pitch + '°'],
+    ['Inclinaison', r.bank != null && r.bank + '°'], ['Carburant consommé', r.fuel_kg != null && nf(r.fuel_kg) + ' kg'],
+    ['Décollage / atterrissage (UTC)', r.t_off && r.t_land && `${r.t_off} / ${r.t_land}`]
+  ].filter(x => x[1]);
+  $('land').dataset.g = r.score >= 80 ? 'good' : r.score >= 55 ? 'mid' : 'bad';
+  $('lL').textContent = r.letter; $('lLab').textContent = r.label; $('lSc').textContent = r.score + ' / 100';
+  $('lFpm').textContent = r.fpm; $('lRoute').textContent = $('routeH').textContent;
+  $('lStats').innerHTML = stats.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('lRem').innerHTML = (r.remarks || []).map(t => `<li>⚠ ${t}</li>`).join('');
+  $('land').style.display = 'flex';
+  clearTimeout(landTimer); landTimer = setTimeout(hideLand, 60000);
+}
+db.ref('landing').on('value', s => {
+  const r = s.val();
+  if (firstLand) { firstLand = false; lastLand = r && r.ts; return; }   // on ignore l'ancien rapport au chargement
+  if (!r || r.ts === lastLand) return;
+  lastLand = r.ts; showLand(r);
+});
 </script>
 </body>
 </html>
