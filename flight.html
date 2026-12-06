@@ -2,67 +2,87 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Air Kyky — Cabin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#0b0f14;--panel:#121820;--line:#ffffff14;--txt:#f1ece2;--dim:#8f99a5;--brass:#c8a96b;--ok:#6fcf97;--bad:#e5604f}
-*{box-sizing:border-box;margin:0}
+:root{--bg:#0b0f14;--panel:#121820;--line:#ffffff14;--txt:#f1ece2;--dim:#8f99a5;--brass:#c8a96b;--ok:#6fcf97;--bad:#e5604f;
+  --hh:clamp(64px,11vh,104px);--fh:clamp(40px,6vh,56px);--pad:clamp(12px,2.2vw,28px);--gap:clamp(8px,1.6vh,16px)}
+/* min-width:0 partout : empêche les cases de grille/flex d'être élargies par leur contenu (cause des débordements) */
+*{box-sizing:border-box;margin:0;min-width:0}
 html,body{height:100%;background:var(--bg);color:var(--txt);font-family:Manrope,system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .serif,.times b,.brand b,.big{font-family:'Cormorant Garamond',serif}
-header{height:104px;padding:0 28px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:14px}
-.brand b{display:block;font-size:30px;font-weight:700;line-height:1;color:var(--brass)}
-.brand span{font-size:15px;font-weight:600}
-.signs{display:flex;align-items:center;justify-content:center;gap:44px;height:72px;padding:0 44px;border-radius:16px;background:#000;border:1px solid var(--line)}
-.signs img{height:46px;width:auto;display:block;filter:grayscale(1) brightness(.22);transition:filter .4s}
+header{flex:none;height:var(--hh);padding:0 var(--pad);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:14px;overflow:hidden}
+.brand svg{flex:none;width:clamp(28px,4.4vh,40px);height:auto}
+.brand div{overflow:hidden}
+.brand b{display:block;font-size:clamp(22px,3.6vh,30px);font-weight:700;line-height:1;color:var(--brass);white-space:nowrap}
+.brand span{display:block;font-size:clamp(12px,1.7vh,15px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.signs{display:flex;align-items:center;justify-content:center;gap:clamp(16px,3vw,44px);height:calc(var(--hh)*.7);padding:0 clamp(16px,3vw,44px);border-radius:16px;background:#000;border:1px solid var(--line)}
+.signs img{height:calc(var(--hh)*.44);width:auto;flex:none;display:block;filter:grayscale(1) brightness(.22);transition:filter .4s}
 .signs img.on{filter:none}
-.times{display:flex;justify-content:flex-end;gap:30px}
-.times div{text-align:right}.times b{display:block;font-size:32px;font-weight:600;line-height:1}.times span{font-size:11px;color:var(--dim)}
-main{height:calc(100% - 104px - 56px);overflow:hidden}
+.times{display:flex;justify-content:flex-end;gap:clamp(12px,2.2vw,30px)}
+.times div{text-align:right;white-space:nowrap}.times b{display:block;font-size:clamp(20px,3.4vh + .5vw,32px);font-weight:600;line-height:1}.times span{font-size:clamp(9px,1.4vh,11px);color:var(--dim)}
+main{flex:1 1 0;min-height:0;overflow:hidden}
 #slides{display:flex;width:300%;height:100%;transition:transform 1s cubic-bezier(.65,0,.25,1)}
-.page{width:33.3333%;height:100%;padding:20px 28px}
-footer{height:56px;padding:0 28px;display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);font-size:14px}
-footer .lab{color:var(--dim)}#evt{font-weight:600;transition:color .6s}#evt.new{color:var(--brass)}#evtt{color:var(--brass)}
-#status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+.page{flex:none;width:33.3333%;height:100%;padding:var(--gap) var(--pad)}
+footer{flex:none;height:var(--fh);padding:0 var(--pad);display:flex;align-items:center;gap:clamp(8px,1.4vw,16px);border-top:1px solid var(--line);font-size:clamp(11px,1.7vh + .1vw,14px)}
+footer .lab{color:var(--dim);white-space:nowrap;flex:none}
+#evt{flex:0 1 auto;font-weight:600;transition:color .6s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#evt.new{color:var(--brass)}
+#evtt{color:var(--brass);white-space:nowrap;flex:none}
+#status{margin-left:auto;flex:none;display:flex;align-items:center;gap:8px;font-size:clamp(10px,1.5vh,12px);color:var(--dim);white-space:nowrap}
 #status i{width:8px;height:8px;border-radius:50%;background:var(--bad)}#status.live i{background:var(--ok)}
-#dots{display:flex;gap:8px;margin-left:20px}#dots button{width:28px;height:4px;border:0;border-radius:2px;background:#ffffff2e;cursor:pointer}#dots button.on{background:var(--brass)}
-#hor,#roll{transition:transform .22s linear;transform-box:view-box;transform-origin:0 0}
-.plmk{transition:transform .25s linear}
+#dots{flex:none;display:flex;gap:8px;margin-left:clamp(6px,1.4vw,20px)}#dots button{width:28px;height:4px;border:0;border-radius:2px;background:#ffffff2e;cursor:pointer}#dots button.on{background:var(--brass)}
 #map{height:100%;border-radius:14px;border:1px solid var(--line);background:#0b1220}
 .leaflet-container{font-family:Manrope}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 24px;min-height:0}
-.panel h2{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:12px}
-.g2{height:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:16px}
-.g2 .panel{display:flex;flex-direction:column;justify-content:center;gap:14px}
-.big{font-size:clamp(44px,6.4vw,92px);font-weight:500;line-height:.95}.eta{color:var(--brass)}
-.row{display:flex;gap:28px;flex-wrap:wrap}.row div{display:flex;flex-direction:column;gap:3px}
-.row b{font-size:clamp(17px,2vw,26px);font-weight:600}.row span{font-size:12px;color:var(--dim)}
-.p3{height:100%;display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:16px}
-.col{display:flex;flex-direction:column;gap:16px;min-height:0}.col .panel{flex:1}
-.eng{margin-bottom:16px}.eh{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}.eh span{color:var(--dim);font-size:12px}
-.trk{position:relative;height:12px;border-radius:6px;background:#ffffff12}.trk i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--brass);transition:width .5s}
-.trk u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--txt);border-radius:2px;transition:left .5s}
-.ev{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:7px}.ev b{color:var(--txt)}
-.ctl{display:flex;align-items:center;gap:22px}
-.yoke{position:relative;width:118px;height:118px;border:1px solid #ffffff2a;border-radius:12px;background:linear-gradient(#ffffff10,#ffffff10) center/1px 100% no-repeat,linear-gradient(#ffffff10,#ffffff10) center/100% 1px no-repeat}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(10px,2vh,20px) clamp(12px,1.6vw,24px);min-height:0;overflow:hidden}
+.panel h2{font-size:clamp(11px,1.7vh,13px);font-weight:600;color:var(--dim);margin-bottom:clamp(4px,1.4vh,12px)}
+.g2{height:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.g2 .panel{display:flex;flex-direction:column;justify-content:center;gap:clamp(4px,1.4vh,14px)}
+.big{font-size:clamp(30px,min(6.4vw,11vh),92px);font-weight:500;line-height:.95;white-space:nowrap}.eta{color:var(--brass)}
+.row{display:flex;gap:clamp(10px,2vw,28px);flex-wrap:wrap}.row div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.row b{font-size:clamp(15px,min(2vw,3.4vh),26px);font-weight:600;white-space:nowrap}.row span{font-size:clamp(10px,1.5vh,12px);color:var(--dim)}
+.p3{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:var(--gap)}
+.col{display:flex;flex-direction:column;gap:var(--gap);min-height:0}.col .panel{flex:1 1 0}
+.panel.fl{display:flex;flex-direction:column}
+#engs{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:space-around;gap:clamp(4px,1vh,12px)}
+.eng{flex:none}.eh{display:flex;justify-content:space-between;gap:8px;font-size:clamp(11px,1.8vh,14px);margin-bottom:clamp(3px,.8vh,8px)}.eh span{color:var(--dim);font-size:clamp(10px,1.5vh,12px);white-space:nowrap}
+.trk{position:relative;height:clamp(7px,1.4vh,12px);border-radius:6px;background:#ffffff12}.trk i{position:absolute;left:0;top:0;bottom:0;max-width:100%;border-radius:6px;background:var(--brass);transition:width .5s}
+.trk u{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-3px;background:var(--txt);border-radius:2px;transition:left .5s}
+.ev{display:flex;justify-content:space-between;gap:8px;font-size:clamp(10px,1.5vh,12px);color:var(--dim);margin-top:clamp(3px,.8vh,7px);white-space:nowrap}.ev b{color:var(--txt)}
+.ctl{display:flex;align-items:center;gap:clamp(12px,2vw,22px)}
+.yoke{flex:none;position:relative;width:clamp(70px,16vh,118px);height:clamp(70px,16vh,118px);border:1px solid #ffffff2a;border-radius:12px;background:linear-gradient(#ffffff10,#ffffff10) center/1px 100% no-repeat,linear-gradient(#ffffff10,#ffffff10) center/100% 1px no-repeat}
 .yoke i,.rud i{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--brass);transition:left .3s,top .3s}
-.rud{position:relative;width:118px;height:6px;border-radius:3px;background:#ffffff1c;margin:22px 0 8px}.rud i{top:3px}
-.ctl small{font-size:12px;color:var(--dim)}
-#pfd{width:100%;height:100%}
+.rud{position:relative;width:clamp(70px,16vh,118px);height:6px;border-radius:3px;background:#ffffff1c;margin:clamp(10px,2.4vh,22px) 0 8px}.rud i{top:3px}
+.ctl small{display:block;font-size:clamp(10px,1.5vh,12px);color:var(--dim)}
+.pfdp{padding:8px;display:flex}
+#pfd{flex:1;width:100%;height:100%;min-height:0}
 #pfd .tape line{stroke:#e8e2d6;stroke-width:1.5}#pfd .tape text{fill:#e8e2d6;font:600 12px Manrope}
 #pfd .box{fill:#0b0f14;stroke:var(--brass);stroke-width:1.5}#pfd .val{fill:#fff;font:700 17px Manrope;text-anchor:middle}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-.chip{padding:6px 12px;border-radius:8px;border:1px solid #ffffff22;color:#ffffff55;font-size:13px;font-weight:700}.chip.on{background:var(--brass);border-color:var(--brass);color:#16110a}
-.sel{display:grid;grid-template-columns:1fr 1fr;gap:16px}.sel div b{display:block;font:600 30px 'Cormorant Garamond'}.sel span{font-size:12px;color:var(--dim)}
-#evlist{list-style:none;padding:0;font-size:13px;display:flex;flex-direction:column;gap:9px}#evlist li{display:flex;gap:12px}#evlist time{color:var(--brass);min-width:44px}
-#badge{position:fixed;left:28px;top:122px;display:none;background:var(--bad);color:#fff;border-radius:30px;padding:8px 18px;font-size:13px;z-index:5}
+.chips{display:flex;flex-wrap:wrap;gap:clamp(4px,1vh,8px);margin-bottom:clamp(8px,2vh,18px)}
+.chip{padding:clamp(3px,.8vh,6px) clamp(8px,1vw,12px);border-radius:8px;border:1px solid #ffffff22;color:#ffffff55;font-size:clamp(11px,1.7vh,13px);font-weight:700}.chip.on{background:var(--brass);border-color:var(--brass);color:#16110a}
+.sel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.6vh,16px)}.sel div b{display:block;font:600 clamp(20px,3.6vh,30px) 'Cormorant Garamond';white-space:nowrap}.sel span{font-size:clamp(10px,1.5vh,12px);color:var(--dim)}
+#evlist{list-style:none;padding:0;font-size:clamp(11px,1.7vh,13px);display:flex;flex-direction:column;gap:clamp(4px,1.1vh,9px)}#evlist li{display:flex;gap:12px}#evlist time{flex:none;color:var(--brass);min-width:44px}#evlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#badge{position:fixed;left:var(--pad);top:calc(var(--hh) + 16px + env(safe-area-inset-top));display:none;background:var(--bad);color:#fff;border-radius:30px;padding:8px 18px;font-size:13px;z-index:5;max-width:calc(100vw - 2*var(--pad))}
 #start{position:fixed;inset:0;z-index:2000;background:var(--bg);display:grid;place-items:center}
 button.cta{font:700 17px Manrope;color:#16110a;background:var(--brass);border:0;border-radius:10px;padding:16px 34px;cursor:pointer}
-#pa{position:fixed;right:28px;bottom:74px;z-index:1000;display:none;box-shadow:0 8px 30px #0008}#pa.live{background:var(--bad);color:#fff}#pa.wait{background:#fff3;color:#fff}
-@media(max-width:900px){.p3,.g2{grid-template-columns:1fr;grid-template-rows:none;overflow:auto}.times div:nth-child(2){display:none}.signs{padding:0 20px;gap:22px}}
+#pabox{position:fixed;right:calc(var(--pad) + env(safe-area-inset-right));bottom:calc(var(--fh) + 18px + env(safe-area-inset-bottom));z-index:1000;display:none;flex-direction:column;align-items:flex-end;gap:6px;max-width:calc(100vw - 2*var(--pad))}
+#padiag{font-size:12px;color:var(--dim);background:#000a;border-radius:8px;padding:4px 10px;text-align:right}#padiag:empty{display:none}
+#pa{box-shadow:0 8px 30px #0008}#pa.live{background:var(--bad);color:#fff}#pa.wait{background:#fff3;color:#fff}
+@media(max-width:900px){.times div:nth-child(2){display:none}.signs{padding:0 20px;gap:22px}}
+@media(max-width:600px){.brand svg,.brand span,.times div:nth-child(1),footer .lab{display:none}#status span{display:none}.brand b{font-size:22px}}
+/* téléphone en portrait (ou très étroit) : une seule colonne, la page « systèmes » défile */
+@media(max-width:900px) and (orientation:portrait),(max-width:640px){
+  .g2{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,1fr))}
+  .p3{display:flex;flex-direction:column;overflow-y:auto}
+  .col{display:contents}.p3 .panel{flex:none;overflow:visible}#engs{flex:none;gap:14px}.p3 .pfdp{min-height:0}.p3 #pfd{height:auto}
+  .page{overflow:hidden}
+}
+em.sv{display:none;font-style:normal}
+@media(max-height:520px){.panel{padding:8px 12px}.panel h2{margin-bottom:3px}.g2 .panel{gap:3px}.ev{display:none}em.sv{display:inline}.eh{margin-bottom:3px}.col .panel:first-child{flex:1.7 1 0}.col:last-child .panel:first-child{flex:2 1 0}#evlist li:nth-child(n+3){display:none}.sel span{display:none}.sel{gap:4px}.sel div b{font-size:18px}.chips{margin-bottom:6px}}
 </style>
 </head>
 <body>
@@ -90,10 +110,10 @@ button.cta{font:700 17px Manrope;color:#16110a;background:var(--brass);border:0;
   </div></section>
   <section class="page"><div class="p3">
     <div class="col">
-      <div class="panel"><h2>Moteurs</h2><div id="engs"></div></div>
+      <div class="panel fl"><h2>Moteurs</h2><div id="engs"></div></div>
       <div class="panel"><h2>Commandes de vol</h2><div class="ctl"><div class="yoke"><i id="yk" style="left:50%;top:50%"></i></div><div><small>Palonnier</small><div class="rud"><i id="rd" style="left:50%"></i></div><small>Manche : ailerons et profondeur</small></div></div></div>
     </div>
-    <div class="panel" style="padding:12px">
+    <div class="panel pfdp">
       <svg id="pfd" viewBox="-210 -170 420 390">
         <defs><clipPath id="cw"><rect x="-190" y="-150" width="380" height="300" rx="10"/></clipPath><clipPath id="ch"><rect x="-190" y="156" width="380" height="50"/></clipPath></defs>
         <g clip-path="url(#cw)">
@@ -128,7 +148,7 @@ button.cta{font:700 17px Manrope;color:#16110a;background:var(--brass);border:0;
   <div id="status"><i></i><span>Simulateur hors ligne</span></div><div id="dots"><button class="on"></button><button></button><button></button></div>
 </footer>
 <div id="badge">Annonce en cours</div>
-<button class="cta" id="pa">PA Announcement</button>
+<div id="pabox"><small id="padiag"></small><button class="cta" id="pa">PA Announcement</button></div>
 <audio id="chime" src="chime.mp3" preload="auto"></audio>
 <audio id="tritone" src="tritone.mp3" preload="auto"></audio>
 <audio id="voice" autoplay></audio>
@@ -145,8 +165,8 @@ const db = firebase.database(), $ = id => document.getElementById(id);
 const n = (v, d = 0) => v == null || isNaN(v) ? '--' : Number(v).toFixed(d);
 const sp = v => v == null || isNaN(v) ? '--' : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + sp(Math.abs(v));
-let started = false;
-$('startBtn').onclick = () => { started = true; $('start').remove(); const v = $('voice'); v.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; v.play().catch(() => {}); if (!PILOT && window.registerCabin) registerCabin(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
+let started = false, onStart = () => {};
+$('startBtn').onclick = () => { started = true; onStart(); $('start').remove(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
 
 // ---------- Pages ----------
 let page = 0;
@@ -160,7 +180,7 @@ const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 12 }).addTo(map);
 L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12 }).addTo(map);
 const planeSvg = '<div class="pl" style="width:40px;height:40px;transition:transform .6s"><svg width="40" height="40" viewBox="0 0 24 24"><path fill="#c8a96b" stroke="#0b0f14" stroke-width=".7" d="M12 1l2 7 9 5v2l-9-2-1 5 3 2v1l-5-1-5 1v-1l3-2-1-5-9 2v-2l9-5z"/></svg></div>';
-const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: 'plmk', html: planeSvg, iconSize: [40, 40], iconAnchor: [20, 20] }) });
+const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: '', html: planeSvg, iconSize: [40, 40], iconAnchor: [20, 20] }) });
 const trail = L.polyline([], { color: '#6fcf97', weight: 3 }).addTo(map);
 const routeLine = L.polyline([], { color: '#c8a96b', weight: 2, dashArray: '6 8', opacity: .8 }).addTo(map);
 let plan = null, pos = null, first = true, gs = 0;
@@ -186,18 +206,18 @@ function eta() {
 
 // ---------- Vol (2 s) ----------
 let lastRx = 0;
-function moveMap(lat, lon, hdg) {
-  pos = [lat, lon]; if (!planeMk._map) planeMk.addTo(map);
-  planeMk.setLatLng(pos); planeMk.getElement().firstChild.style.transform = `rotate(${hdg || 0}deg)`;
-  const t = trail.getLatLngs(), l = t[t.length - 1]; if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
-  if (first && !plan) { map.setView(pos, 7); first = false; } eta();
-}
 db.ref('flight').on('value', s => {
   const f = s.val(); if (!f) return; lastRx = Date.now(); gs = f.gs_kt || 0;
   $('alt').textContent = sp(f.alt_ft) + ' ft'; $('gs').textContent = n(f.gs_kt) + ' kt'; $('hdg').textContent = n(f.hdg) + '°';
   $('temp').textContent = n(f.temp_c) + ' °C'; $('wind').textContent = `${n(f.wind_dir)}° / ${n(f.wind_kt)} kt`;
   $('press').textContent = n(f.press_hpa) + ' hPa'; $('vis').textContent = f.vis_m == null ? '--' : (f.vis_m / 1000).toFixed(0) + ' km';
   $('precip').textContent = { none: 'Aucune', rain: 'Pluie', snow: 'Neige' }[f.precip] || '--'; $('simutc').textContent = f.sim_utc;
+  if (f.lat != null) {
+    pos = [f.lat, f.lon]; if (!planeMk._map) planeMk.addTo(map);
+    planeMk.setLatLng(pos); planeMk.getElement().firstChild.style.transform = `rotate(${f.hdg || 0}deg)`;
+    const t = trail.getLatLngs(), l = t[t.length - 1]; if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
+    if (first && !plan) { map.setView(pos, 7); first = false; } eta();
+  }
 });
 setInterval(() => {
   const d = new Date(), o = { hour: '2-digit', minute: '2-digit' };
@@ -216,8 +236,8 @@ setInterval(() => {
 })();
 function pfd(v) {
   const ias = v.ias || 0, alt = v.alt || 0, h = v.hdg || 0;
-  $('hor').style.transform = `rotate(${-(v.bank || 0)}deg) translateY(${(v.pitch || 0) * 5}px)`;
-  $('roll').style.transform = `rotate(${-(v.bank || 0)}deg)`;
+  $('hor').setAttribute('transform', `rotate(${-(v.bank || 0)}) translate(0 ${(v.pitch || 0) * 5})`);
+  $('roll').setAttribute('transform', `rotate(${-(v.bank || 0)})`);
   let s = ''; for (let k = Math.floor((ias - 80) / 10) * 10; k <= ias + 80; k += 10) { if (k < 0) continue; const y = -(k - ias) * 2; s += `<line x1="-126" x2="-120" y1="${y}" y2="${y}"/>` + (k % 20 ? '' : `<text x="-132" y="${y + 4}" text-anchor="end">${k}</text>`); } $('tIasG').innerHTML = s;
   s = ''; for (let k = Math.floor((alt - 800) / 100) * 100; k <= alt + 800; k += 100) { const y = -(k - alt) * 0.2; s += `<line x1="120" x2="126" y1="${y}" y2="${y}"/>` + (k % 200 ? '' : `<text x="132" y="${y + 4}">${k}</text>`); } $('tAltG').innerHTML = s;
   s = ''; for (let k = Math.floor((h - 50) / 10) * 10; k <= h + 50; k += 10) { const x = (k - h) * 4, a = ((k % 360) + 360) % 360, c = { 0: 'N', 90: 'E', 180: 'S', 270: 'O' }[a]; s += `<line x1="${x}" x2="${x}" y1="160" y2="${a % 30 ? 166 : 170}"/><text x="${x}" y="190" text-anchor="middle">${c || String(a / 10).padStart(2, '0')}</text>`; } $('tHdgG').innerHTML = s;
@@ -225,13 +245,13 @@ function pfd(v) {
   $('vVs').textContent = 'V/S ' + sg(Math.round((v.vs || 0) / 10) * 10);
   $('yk').style.left = 50 + (v.yoke_x || 0) * 50 + '%'; $('yk').style.top = 50 - (v.yoke_y || 0) * 50 + '%'; $('rd').style.left = 50 + (v.rudder || 0) * 50 + '%';
 }
-db.ref('live').on('value', s => { const v = s.val(); if (!v) return; lastRx = Date.now(); gs = v.gs || 0; pfd(v); if (v.lat != null) moveMap(v.lat, v.lon, v.hdg_true); });
+db.ref('live').on('value', s => { const v = s.val(); if (v) { lastRx = Date.now(); pfd(v); } });
 
 // ---------- Moteurs + pilote automatique ----------
 db.ref('systems').on('value', s => {
   const d = s.val(); if (!d) return;
   $('engs').innerHTML = (d.eng || []).map((e, i) => { const r = e.n1 ?? e.rpm_pct, c = x => Math.max(0, Math.min(100, x || 0));
-    return `<div class="eng"><div class="eh"><b>Moteur ${i + 1}</b><span>${e.on ? 'En marche' : 'Arrêté'}</span></div><div class="trk"><i style="width:${c(r)}%"></i><u style="left:${c(e.thr)}%"></u></div><div class="ev"><span>Régime <b>${n(r, 1)} %</b></span><span>Manette <b>${n(e.thr)} %</b></span></div></div>`; }).join('');
+    return `<div class="eng"><div class="eh"><b>Moteur ${i + 1}</b><span><em class="sv">${n(r, 0)} % · </em>${e.on ? 'En marche' : 'Arrêté'}</span></div><div class="trk"><i style="width:${c(r)}%"></i><u style="left:${c(e.thr)}%"></u></div><div class="ev"><span>Régime <b>${n(r, 1)} %</b></span><span>Manette <b>${n(e.thr)} %</b></span></div></div>`; }).join('');
   const a = d.ap || {}, m = [['A/P', a.master], ['F/D', a.fd], ['A/T', a.at], ['HDG', a.hdg], ['NAV', a.nav], ['ALT', a.alt], ['V/S', a.vs], ['SPD', a.spd], ['APPR', a.appr]];
   $('chips').innerHTML = m.map(([t, o]) => `<span class="chip${o ? ' on' : ''}">${t}</span>`).join('');
   $('sAlt').textContent = sp(a.sel_alt); $('sHdg').textContent = a.sel_hdg == null ? '--' : String(Math.round(a.sel_hdg) % 360).padStart(3, '0') + '°';
@@ -257,68 +277,127 @@ db.ref('switches').on('value', s => {
   prev = { seatbelt: !!v.seatbelt, no_smoking: !!v.no_smoking };
 });
 
-// ---------- PA Announcement (WebRTC : une connexion par écran cabine) ----------
-// Pour un accès hors de votre réseau local, ajoutez un serveur TURN personnel ici.
-const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }] };
-const pa = db.ref('pa'), KIDS = ['offers', 'answers', 'pIce', 'cIce', 'chime'];
-const addIce = (pc, c) => pc.addIceCandidate(c).catch(() => {});
+// ---------- PA Announcement (WebRTC, signalisation via Firebase) ----------
+// Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
+// Plusieurs écrans cabine peuvent donc être ouverts en même temps, sans se marcher dessus.
+const ICE = { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  // relais public gratuit : sert uniquement quand la liaison directe est impossible (réseaux différents, pare-feu)
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
+] };
+const pa = db.ref('pa'), cabs = pa.child('cabins');
+const clearNodes = ref => Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => ref.child(k).remove()));
 
 if (PILOT) {
-  const b = $('pa'); b.style.display = 'block';
+  $('pabox').style.display = 'flex';
+  const b = $('pa');
   const setBtn = (c, t) => { b.className = 'cta ' + c; b.textContent = t; };
-  let pcs = {}, mic = null, active = false, done = {}, tMic = null;
-  async function call(id) {
-    if (pcs[id] || !mic) return;
-    const pc = pcs[id] = new RTCPeerConnection(ICE);
-    mic.getTracks().forEach(t => pc.addTrack(t, mic));
-    pc.onicecandidate = e => e.candidate && pa.child('pIce/' + id).push(e.candidate.toJSON());
-    const o = await pc.createOffer(); await pc.setLocalDescription(o);
-    await pa.child('offers/' + id).set({ type: o.type, sdp: o.sdp });
-    pa.child('answers/' + id).on('value', async s => {
-      const a = s.val(); if (!a || pc.currentRemoteDescription || pc.signalingState === 'closed') return;
-      await pc.setRemoteDescription(a); pa.child('cIce/' + id).on('child_added', c => addIce(pc, c.val()));
+  const diag = t => { $('padiag').textContent = t; if (t) console.log('[PA]', t); };
+  let nCab = 0, ses = null;
+  const peers = {};
+  const idle = () => diag(nCab ? `Cabines prêtes : ${nCab}` : 'Aucune cabine prête — ouvrez l’écran cabine et touchez « Démarrer »');
+  cabs.on('value', s => { nCab = s.numChildren(); if (!ses) idle(); });
+
+  const openMic = () => { if (!ses || ses.open) return; ses.open = true; ses.track.enabled = true; setBtn('live', 'En direct — Terminer'); };
+  const status = () => {
+    const st = Object.values(peers).map(p => p.pc.connectionState), ok = st.filter(x => x === 'connected').length;
+    diag(`Liaison audio : ${ok}/${st.length} cabine(s)` + (st.includes('failed') ? ' — échec réseau (pare-feu / réseaux différents ?)' : ''));
+  };
+  const checkDone = () => {
+    const ps = Object.values(peers), d = ps.filter(p => p.done).length;
+    if (!d || !ses) return;
+    if (d === ps.length) openMic(); else if (!ses.t2) ses.t2 = setTimeout(openMic, 6000);  // une cabine en retard n'empêche pas l'annonce
+  };
+
+  async function link(cid) {
+    const tok = ses; if (!tok || !tok.track || peers[cid]) return;
+    const ref = cabs.child(cid), pc = new RTCPeerConnection(ICE), p = peers[cid] = { pc, ref, done: false };
+    pc.addTrack(tok.track, tok.mic);
+    pc.onicecandidate = e => e.candidate && ref.child('pilotIce').push(e.candidate.toJSON());
+    pc.onconnectionstatechange = status;
+    ref.child('answer').on('value', async s => {
+      const a = s.val(); if (!a || pc.remoteDescription || pc.signalingState === 'closed') return;
+      await pc.setRemoteDescription(a).catch(e => diag('Réponse cabine invalide : ' + e.message));
+      ref.child('cabinIce').on('child_added', c => pc.addIceCandidate(c.val()).catch(() => {}));
     });
-    pa.child('chime/' + id).on('value', s => { if (s.val()) { done[id] = 1; if (Object.keys(pcs).every(k => done[k])) openMic(); } });
+    ref.child('chimeDone').on('value', s => { if (s.val()) { p.done = true; checkDone(); } });
+    await clearNodes(ref);
+    if (ses !== tok) return;
+    await pc.setLocalDescription(await pc.createOffer());
+    await ref.child('offer').set({ type: pc.localDescription.type, sdp: pc.localDescription.sdp, ts: Date.now() });
   }
-  function openMic() { clearTimeout(tMic); if (!mic || !active) return; mic.getAudioTracks()[0].enabled = true; setBtn('live', 'En direct — Terminer'); }
+
   async function startPA() {
-    if (active) return; active = true;
-    try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { active = false; return setBtn('', 'Micro indisponible (ouvrir via localhost)'); }
-    mic.getAudioTracks()[0].enabled = false; done = {};
-    await Promise.all(KIDS.map(k => pa.child(k).remove()));
-    pa.child('cabins').on('child_added', s => call(s.key));
-    tMic = setTimeout(openMic, 7000); setBtn('wait', 'Carillon en cours…');
+    if (ses) return;
+    const tok = ses = { open: false, track: null, mic: null, t2: null, t1: null };
+    let m;
+    try { m = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { if (ses === tok) ses = null; setBtn('', 'PA Announcement'); return diag('Micro indisponible (' + (e.name || 'erreur') + ') — ouvrez cette page via localhost et autorisez le micro'); }
+    if (ses !== tok) { m.getTracks().forEach(t => t.stop()); return; }   // annulé pendant la demande d'autorisation
+    tok.mic = m; tok.track = m.getAudioTracks()[0]; tok.track.enabled = false;
+    setBtn('wait', 'Carillon en cours…');
+    if (!nCab) diag('Aucune cabine prête — ouvrez l’écran cabine et touchez « Démarrer »');
+    try {
+      await Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => pa.child(k).remove()));  // anciens nœuds (ancienne version)
+      cabs.on('child_added', c => link(c.key).catch(e => diag('Erreur liaison : ' + (e.code || e.message))));
+      tok.t1 = setTimeout(() => { if (ses === tok && !tok.open && !Object.values(peers).some(p => p.done)) diag('Aucune cabine n’a répondu — l’écran cabine est-il ouvert et démarré ?'); }, 12000);
+    } catch (e) { diag('Firebase refuse l’écriture (' + (e.code || e.message) + ') — vérifiez les règles de la base'); stopPA(); }
   }
+
   function stopPA() {
-    active = false; clearTimeout(tMic); pa.child('cabins').off();
-    Object.keys(pcs).forEach(id => { ['answers', 'chime', 'cIce'].forEach(k => pa.child(k + '/' + id).off()); pcs[id].close(); });
-    pcs = {}; if (mic) { mic.getTracks().forEach(t => t.stop()); mic = null; }
-    KIDS.forEach(k => pa.child(k).remove()); setBtn('', 'PA Announcement');
+    const tok = ses; ses = null;
+    cabs.off('child_added');
+    for (const [cid, p] of Object.entries(peers)) {
+      ['answer', 'cabinIce', 'chimeDone'].forEach(k => p.ref.child(k).off());
+      p.pc.close(); clearNodes(p.ref).catch(() => {}); delete peers[cid];
+    }
+    if (tok) { clearTimeout(tok.t1); clearTimeout(tok.t2); tok.mic && tok.mic.getTracks().forEach(t => t.stop()); }
+    setBtn('', 'PA Announcement'); idle();
   }
-  b.onclick = () => pa.child('cmd').set({ active: !active, ts: Date.now() });
+
+  b.onclick = () => pa.child('cmd').set({ active: !ses, ts: Date.now() }).catch(e => diag('Firebase refuse l’écriture (' + (e.code || e.message) + ')'));
   let firstCmd = true;  // ignore l'ancien état au chargement
-  pa.child('cmd').on('value', s => { if (firstCmd) { firstCmd = false; return; } const c = s.val(); c && c.active ? startPA() : stopPA(); });
-} else {
-  const ME = Math.random().toString(36).slice(2, 8); let pc = null, chimeT;
-  const closeCab = () => { $('badge').style.display = 'none'; if (pc) { pc.close(); pc = null; } pa.child('pIce/' + ME).off(); };
-  window.registerCabin = () => { const me = pa.child('cabins/' + ME); db.ref('.info/connected').on('value', s => { if (s.val()) { me.onDisconnect().remove(); me.set(Date.now()); } }); };
-  pa.child('offers/' + ME).on('value', async s => {
-    const o = s.val(); closeCab(); clearTimeout(chimeT);
-    if (!o || !started) return;
-    const t = $('tritone'); t.currentTime = 0; t.play().catch(() => pa.child('chime/' + ME).set(true));
-    chimeT = setTimeout(() => pc && pa.child('chime/' + ME).set(true), ((isFinite(t.duration) && t.duration) || 4) * 1000 + 1200);
-    const p = pc = new RTCPeerConnection(ICE);
-    p.onconnectionstatechange = () => { if (p.connectionState === 'connected') $('badge').style.display = 'block'; };
-    p.ontrack = e => { const v = $('voice'); v.srcObject = e.streams[0]; v.play().catch(() => {}); };
-    p.onicecandidate = e => e.candidate && pa.child('cIce/' + ME).push(e.candidate.toJSON());
-    await p.setRemoteDescription(o);
-    pa.child('pIce/' + ME).on('child_added', c => addIce(p, c.val()));
-    const a = await p.createAnswer(); await p.setLocalDescription(a);
-    pa.child('answers/' + ME).set({ type: a.type, sdp: a.sdp });
+  pa.child('cmd').on('value', s => {
+    if (firstCmd) { firstCmd = false; return; }
+    const c = s.val(); c && c.active ? startPA() : stopPA();
   });
-  $('tritone').onended = () => { if (pc) pa.child('chime/' + ME).set(true); };
+} else {
+  const cid = Math.random().toString(36).slice(2, 10), me = cabs.child(cid);
+  let pc = null, chimeT = null;
+  const join = () => { me.onDisconnect().remove(); me.set({ ts: Date.now() }); };
+  onStart = join;
+  db.ref('.info/connected').on('value', s => { if (s.val() && started) join(); });   // reconnexion réseau : on se ré-annonce
+  const badge = t => { $('badge').textContent = t; $('badge').style.display = t ? 'block' : 'none'; };
+  function closePC() { badge(''); if (pc) { pc.close(); pc = null; } me.child('pilotIce').off(); }
+
+  me.child('offer').on('value', async s => {
+    const o = s.val(); closePC();
+    if (!o || !started) return;
+    const t = $('tritone'); t.pause(); t.currentTime = 0;
+    let fin = false;
+    const done = () => { if (fin) return; fin = true; clearTimeout(chimeT); me.child('chimeDone').set(true); };
+    t.onended = done; t.play().catch(done);
+    clearTimeout(chimeT); chimeT = setTimeout(done, ((isFinite(t.duration) && t.duration) || 4) * 1000 + 1200);
+    const conn = pc = new RTCPeerConnection(ICE);
+    conn.onconnectionstatechange = () => {
+      if (pc !== conn) return;
+      if (conn.connectionState === 'connected') badge('Annonce en cours');
+      else if (conn.connectionState === 'failed') badge('Liaison audio impossible');
+    };
+    conn.ontrack = e => {
+      const v = $('voice'); v.srcObject = e.streams[0];
+      v.play().catch(() => { badge('Touchez l’écran pour activer le son'); document.addEventListener('click', () => { v.play(); badge('Annonce en cours'); }, { once: true }); });
+    };
+    conn.onicecandidate = e => e.candidate && me.child('cabinIce').push(e.candidate.toJSON());
+    try {
+      await conn.setRemoteDescription(o); if (pc !== conn) return;
+      me.child('pilotIce').off(); me.child('pilotIce').on('child_added', c => pc === conn && conn.addIceCandidate(c.val()).catch(() => {}));
+      const a = await conn.createAnswer(); await conn.setLocalDescription(a); if (pc !== conn) return;
+      await me.child('answer').set({ type: a.type, sdp: a.sdp });
+    } catch (e) { console.error('[PA cabine]', e); badge('Erreur PA : ' + (e.message || e)); }
+  });
 }
+
 </script>
 </body>
 </html>
