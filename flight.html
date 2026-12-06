@@ -193,7 +193,7 @@ button.cta.ico{font-size:20px;line-height:1;padding:10px 14px}
 <audio id="chime" src="chime.mp3" preload="auto"></audio>
 <audio id="tritone" src="tritone.mp3" preload="auto"></audio>
 <audio id="voice" autoplay></audio>
-<audio id="music" src="annonces/boarding_music.m4a" loop preload="auto"></audio>
+<audio id="music" src="boarding_music.m4a" loop preload="auto"></audio>
 <audio id="ann" preload="auto"></audio>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -344,12 +344,12 @@ db.ref('switches').on('value', s => {
 // Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
 // Plusieurs écrans cabine peuvent donc être ouverts en même temps, sans se marcher dessus.
 const ANN = {
-  brief_fr: { src: 'annonces/briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
-  brief_en: { src: 'annonces/briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
-  desc_fr: { src: 'annonces/descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
-  desc_en: { src: 'annonces/descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
-  div_fr: { src: 'annonces/diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
-  div_en: { src: 'annonces/diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
+  brief_fr: { src: 'briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
+  brief_en: { src: 'briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
+  desc_fr: { src: 'descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
+  desc_en: { src: 'descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
+  div_fr: { src: 'diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
+  div_en: { src: 'diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
 };
 const ICE = { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
