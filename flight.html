@@ -3,66 +3,129 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cabin Display</title>
+<title>Air Kyky — Cabin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#070b14;--panel:#0f1626cc;--line:#ffffff17;--txt:#e8eefc;--dim:#8a97b4;--amber:#ffb938;--ok:#3ddc97;--bad:#ff5d5d}
+:root{--bg:#0b0f14;--panel:#121820;--line:#ffffff14;--txt:#f1ece2;--dim:#8f99a5;--brass:#c8a96b;--ok:#6fcf97;--bad:#e5604f}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;background:radial-gradient(circle at 50% -10%,#16254a,var(--bg) 60%);color:var(--txt);font-family:Sora,system-ui,sans-serif;overflow:hidden}
-header{height:112px;display:flex;justify-content:center;align-items:center;gap:20px;position:relative}
-.signs{display:flex;align-items:center;justify-content:center;gap:44px;height:84px;padding:0 44px;border-radius:24px;background:#000;border:1px solid var(--line)}
-.signs img{height:54px;width:auto;display:block;filter:grayscale(1) brightness(.22);transition:.4s}
-.signs img.on{filter:drop-shadow(0 0 12px #ffb93899)}
-#status{position:absolute;right:24px;top:20px;font-size:12px;color:var(--dim);display:flex;align-items:center;gap:8px}
-#status i{width:9px;height:9px;border-radius:50%;background:var(--bad)}#status.live i{background:var(--ok)}
-main{height:calc(100% - 112px);overflow:hidden}
-#slides{display:flex;width:200%;height:100%;transition:transform 1s cubic-bezier(.65,0,.25,1)}
-.page{width:50%;height:100%;padding:0 24px 40px}
-#map{height:100%;border-radius:26px;border:1px solid var(--line);background:#0b1220}
-.leaflet-container{font-family:Sora}
-.grid{height:100%;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:18px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:26px 32px;backdrop-filter:blur(14px);display:flex;flex-direction:column;justify-content:center;gap:14px}
-.card h2{font-size:15px;font-weight:400;color:var(--dim)}
-.big{font-size:clamp(34px,5.4vw,72px);font-weight:700;line-height:1}
-.row{display:flex;gap:30px;flex-wrap:wrap}.row div{display:flex;flex-direction:column;gap:4px}
-.row b{font-size:clamp(18px,2.2vw,30px);font-weight:600}.row span{font-size:12px;color:var(--dim)}
-.eta{color:var(--amber)}
-#dots{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
-#dots button{width:34px;height:5px;border:0;border-radius:3px;background:#ffffff30;cursor:pointer}#dots button.on{background:var(--amber)}
-#badge{position:fixed;left:24px;top:36px;display:none;background:var(--bad);color:#fff;border-radius:30px;padding:8px 18px;font-size:13px;z-index:5}
-#start{position:fixed;inset:0;z-index:2000;background:#070b14ee;display:grid;place-items:center}
-button.cta{font:600 18px Sora;color:#1a1200;background:var(--amber);border:0;border-radius:40px;padding:16px 38px;cursor:pointer}
-#pa{position:fixed;right:24px;bottom:34px;z-index:1000;display:none}
-#pa.cta{box-shadow:0 8px 30px #0008}#pa.live{background:var(--bad);color:#fff}#pa.wait{background:#fff3;color:#fff}
-.plane svg{transition:transform .5s}
-@media(max-width:800px){.grid{grid-template-columns:1fr;grid-template-rows:repeat(4,auto);overflow:auto}}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:Manrope,system-ui,sans-serif;overflow:hidden}
+.serif,.times b,.brand b,.big{font-family:'Cormorant Garamond',serif}
+header{height:104px;padding:0 28px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:14px}
+.brand b{display:block;font-size:30px;font-weight:700;line-height:1;color:var(--brass)}
+.brand span{font-size:15px;font-weight:600}
+.signs{display:flex;align-items:center;justify-content:center;gap:44px;height:72px;padding:0 44px;border-radius:16px;background:#000;border:1px solid var(--line)}
+.signs img{height:46px;width:auto;display:block;filter:grayscale(1) brightness(.22);transition:filter .4s}
+.signs img.on{filter:none}
+.times{display:flex;justify-content:flex-end;gap:30px}
+.times div{text-align:right}.times b{display:block;font-size:32px;font-weight:600;line-height:1}.times span{font-size:11px;color:var(--dim)}
+main{height:calc(100% - 104px - 56px);overflow:hidden}
+#slides{display:flex;width:300%;height:100%;transition:transform 1s cubic-bezier(.65,0,.25,1)}
+.page{width:33.3333%;height:100%;padding:20px 28px}
+footer{height:56px;padding:0 28px;display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);font-size:14px}
+footer .lab{color:var(--dim)}#evt{font-weight:600;transition:color .6s}#evt.new{color:var(--brass)}#evtt{color:var(--brass)}
+#status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+#status i{width:8px;height:8px;border-radius:50%;background:var(--bad)}#status.live i{background:var(--ok)}
+#dots{display:flex;gap:8px;margin-left:20px}#dots button{width:28px;height:4px;border:0;border-radius:2px;background:#ffffff2e;cursor:pointer}#dots button.on{background:var(--brass)}
+#map{height:100%;border-radius:14px;border:1px solid var(--line);background:#0b1220}
+.leaflet-container{font-family:Manrope}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 24px;min-height:0}
+.panel h2{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:12px}
+.g2{height:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:16px}
+.g2 .panel{display:flex;flex-direction:column;justify-content:center;gap:14px}
+.big{font-size:clamp(44px,6.4vw,92px);font-weight:500;line-height:.95}.eta{color:var(--brass)}
+.row{display:flex;gap:28px;flex-wrap:wrap}.row div{display:flex;flex-direction:column;gap:3px}
+.row b{font-size:clamp(17px,2vw,26px);font-weight:600}.row span{font-size:12px;color:var(--dim)}
+.p3{height:100%;display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:16px}
+.col{display:flex;flex-direction:column;gap:16px;min-height:0}.col .panel{flex:1}
+.eng{margin-bottom:16px}.eh{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}.eh span{color:var(--dim);font-size:12px}
+.trk{position:relative;height:12px;border-radius:6px;background:#ffffff12}.trk i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--brass);transition:width .5s}
+.trk u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--txt);border-radius:2px;transition:left .5s}
+.ev{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:7px}.ev b{color:var(--txt)}
+.ctl{display:flex;align-items:center;gap:22px}
+.yoke{position:relative;width:118px;height:118px;border:1px solid #ffffff2a;border-radius:12px;background:linear-gradient(#ffffff10,#ffffff10) center/1px 100% no-repeat,linear-gradient(#ffffff10,#ffffff10) center/100% 1px no-repeat}
+.yoke i,.rud i{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--brass);transition:left .3s,top .3s}
+.rud{position:relative;width:118px;height:6px;border-radius:3px;background:#ffffff1c;margin:22px 0 8px}.rud i{top:3px}
+.ctl small{font-size:12px;color:var(--dim)}
+#pfd{width:100%;height:100%}
+#pfd .tape line{stroke:#e8e2d6;stroke-width:1.5}#pfd .tape text{fill:#e8e2d6;font:600 12px Manrope}
+#pfd .box{fill:#0b0f14;stroke:var(--brass);stroke-width:1.5}#pfd .val{fill:#fff;font:700 17px Manrope;text-anchor:middle}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{padding:6px 12px;border-radius:8px;border:1px solid #ffffff22;color:#ffffff55;font-size:13px;font-weight:700}.chip.on{background:var(--brass);border-color:var(--brass);color:#16110a}
+.sel{display:grid;grid-template-columns:1fr 1fr;gap:16px}.sel div b{display:block;font:600 30px 'Cormorant Garamond'}.sel span{font-size:12px;color:var(--dim)}
+#evlist{list-style:none;padding:0;font-size:13px;display:flex;flex-direction:column;gap:9px}#evlist li{display:flex;gap:12px}#evlist time{color:var(--brass);min-width:44px}
+#badge{position:fixed;left:28px;top:122px;display:none;background:var(--bad);color:#fff;border-radius:30px;padding:8px 18px;font-size:13px;z-index:5}
+#start{position:fixed;inset:0;z-index:2000;background:var(--bg);display:grid;place-items:center}
+button.cta{font:700 17px Manrope;color:#16110a;background:var(--brass);border:0;border-radius:10px;padding:16px 34px;cursor:pointer}
+#pa{position:fixed;right:28px;bottom:74px;z-index:1000;display:none;box-shadow:0 8px 30px #0008}#pa.live{background:var(--bad);color:#fff}#pa.wait{background:#fff3;color:#fff}
+@media(max-width:900px){.p3,.g2{grid-template-columns:1fr;grid-template-rows:none;overflow:auto}.times div:nth-child(2){display:none}.signs{padding:0 20px;gap:22px}}
 </style>
 </head>
 <body>
 <div id="start"><button class="cta" id="startBtn">Démarrer l'affichage</button></div>
 <header>
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#c8a96b" stroke-width="2.2"><circle cx="20" cy="20" r="18"/><path d="M13 29V11M13 21l12-10M17 18l9 11" stroke-linecap="round"/></svg>
+    <div><b>Air Kyky</b><span id="routeH">— → —</span></div>
+  </div>
   <div class="signs"><img id="sb" src="seatbelt.png" alt="Fasten seat belt"><img id="ns" src="nosmoking.png" alt="No smoking"></div>
-  <div id="status"><i></i><span>Simulateur hors ligne</span></div>
+  <div class="times"><div><b id="tLocal">--:--</b><span>Heure locale</span></div><div><b id="tUtc">--:--</b><span>UTC</span></div><div><b id="etaH" style="color:var(--brass)">--:--</b><span>Arrivée estimée (UTC)</span></div></div>
 </header>
 <main>
  <div id="slides">
   <section class="page"><div id="map"></div></section>
-  <section class="page"><div class="grid">
-    <div class="card"><h2>Météo</h2><div class="big" id="temp">--</div>
+  <section class="page"><div class="g2">
+    <div class="panel"><h2>Météo</h2><div class="big" id="temp">--</div>
       <div class="row"><div><b id="wind">--</b><span>Vent</span></div><div><b id="press">--</b><span>Pression</span></div><div><b id="vis">--</b><span>Visibilité</span></div><div><b id="precip">--</b><span>Précipitations</span></div></div></div>
-    <div class="card"><h2>Arrivée estimée</h2><div class="big eta" id="eta">--:--</div>
+    <div class="panel"><h2>Arrivée estimée</h2><div class="big eta" id="eta">--:--</div>
       <div class="row"><div><b id="etaLocal">--</b><span>Heure locale</span></div><div><b id="dist">--</b><span>Distance restante</span></div><div><b id="route">--</b><span>Trajet</span></div></div></div>
-    <div class="card"><h2>Heures</h2><div class="big" id="utc">--:--</div>
+    <div class="panel"><h2>Heures</h2><div class="big" id="utc">--:--</div>
       <div class="row"><div><b id="real">--</b><span>Heure locale</span></div><div><b id="simutc">--</b><span>UTC simulateur</span></div></div></div>
-    <div class="card"><h2>Vol</h2><div class="big" id="alt">--</div>
+    <div class="panel"><h2>Vol</h2><div class="big" id="alt">--</div>
       <div class="row"><div><b id="gs">--</b><span>Vitesse sol</span></div><div><b id="hdg">--</b><span>Cap</span></div><div><b id="vs">--</b><span>Vitesse verticale</span></div></div></div>
+  </div></section>
+  <section class="page"><div class="p3">
+    <div class="col">
+      <div class="panel"><h2>Moteurs</h2><div id="engs"></div></div>
+      <div class="panel"><h2>Commandes de vol</h2><div class="ctl"><div class="yoke"><i id="yk" style="left:50%;top:50%"></i></div><div><small>Palonnier</small><div class="rud"><i id="rd" style="left:50%"></i></div><small>Manche : ailerons et profondeur</small></div></div></div>
+    </div>
+    <div class="panel" style="padding:12px">
+      <svg id="pfd" viewBox="-210 -170 420 390">
+        <defs><clipPath id="cw"><rect x="-190" y="-150" width="380" height="300" rx="10"/></clipPath><clipPath id="ch"><rect x="-190" y="156" width="380" height="50"/></clipPath></defs>
+        <g clip-path="url(#cw)">
+          <g id="hor"><rect x="-700" y="-1400" width="1400" height="1400" fill="#2c6ba3"/><rect x="-700" y="0" width="1400" height="1400" fill="#6a4c30"/><line x1="-700" x2="700" stroke="#fff" stroke-width="2"/><g id="lad" stroke="#fff" stroke-width="1.5" fill="#fff" font-size="11" font-family="Manrope"></g></g>
+          <rect x="-190" y="-150" width="70" height="300" fill="#0b0f14" opacity=".62"/><rect x="120" y="-150" width="70" height="300" fill="#0b0f14" opacity=".62"/>
+          <g class="tape" id="tIasG"></g><g class="tape" id="tAltG"></g>
+        </g>
+        <g id="roll" fill="none" stroke="#fff" stroke-width="2"></g>
+        <path d="M0 -130 L-6 -118 H6Z" fill="#c8a96b"/>
+        <path d="M-70 0H-28V12M70 0H28V12" stroke="#c8a96b" stroke-width="4" fill="none"/><circle r="4" fill="#c8a96b"/>
+        <rect class="box" x="-190" y="-14" width="72" height="28" rx="5"/><text class="val" id="vIas" x="-154" y="6">--</text>
+        <rect class="box" x="118" y="-14" width="72" height="28" rx="5"/><text class="val" id="vAlt" x="154" y="6">--</text>
+        <text x="-154" y="-130" text-anchor="middle" fill="#8f99a5" font-size="11" font-family="Manrope">kt</text>
+        <text x="154" y="-130" text-anchor="middle" fill="#8f99a5" font-size="11" font-family="Manrope">ft</text>
+        <text id="vVs" x="154" y="138" text-anchor="middle" fill="#c8a96b" font-size="12" font-weight="700" font-family="Manrope">V/S --</text>
+        <rect x="-190" y="156" width="380" height="50" rx="8" fill="#121820" stroke="#ffffff22"/>
+        <g clip-path="url(#ch)"><g class="tape" id="tHdgG"></g></g>
+        <path d="M0 158 l-6 -9 h12z" fill="#c8a96b"/><rect class="box" x="-26" y="196" width="52" height="22" rx="5"/><text class="val" id="vHdg" x="0" y="212" style="font-size:14px">---°</text>
+      </svg>
+    </div>
+    <div class="col">
+      <div class="panel"><h2>Pilote automatique</h2>
+        <div class="chips" id="chips"></div>
+        <div class="sel"><div><b id="sAlt">--</b><span>Altitude sélectionnée (ft)</span></div><div><b id="sHdg">--</b><span>Cap sélectionné</span></div><div><b id="sSpd">--</b><span>Vitesse sélectionnée (kt)</span></div><div><b id="sVs">--</b><span>Vitesse verticale (ft/min)</span></div></div></div>
+      <div class="panel"><h2>Derniers événements</h2><ul id="evlist"><li>En attente de données…</li></ul></div>
+    </div>
   </div></section>
  </div>
 </main>
+<footer>
+  <span class="lab">Dernier événement</span><span id="evt">—</span><span id="evtt"></span>
+  <div id="status"><i></i><span>Simulateur hors ligne</span></div><div id="dots"><button class="on"></button><button></button><button></button></div>
+</footer>
 <div id="badge">Annonce en cours</div>
-<div id="dots"><button class="on"></button><button></button></div>
 <button class="cta" id="pa">PA Announcement</button>
 <audio id="chime" src="chime.mp3" preload="auto"></audio>
 <audio id="tritone" src="tritone.mp3" preload="auto"></audio>
@@ -72,89 +135,116 @@ button.cta{font:600 18px Sora;color:#1a1200;background:var(--amber);border:0;bor
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-// ====== À CONFIGURER ======
+// ====== À CONFIGURER (inutile si la page est ouverte depuis l'application, qui ajoute ?db=...) ======
 const FIREBASE_CONFIG = { databaseURL: "https://kychat-45596-default-rtdb.firebaseio.com/" };
-// Cabine : index.html   |   Pilote (bouton PA) : index.html?role=pilot
-const PILOT = new URLSearchParams(location.search).get('role') === 'pilot';
-
-firebase.initializeApp({ databaseURL: new URLSearchParams(location.search).get('db') || FIREBASE_CONFIG.databaseURL });
+const QS = new URLSearchParams(location.search), PILOT = QS.get('role') === 'pilot';
+firebase.initializeApp({ databaseURL: QS.get('db') || FIREBASE_CONFIG.databaseURL });
 const db = firebase.database(), $ = id => document.getElementById(id);
+const n = (v, d = 0) => v == null || isNaN(v) ? '--' : Number(v).toFixed(d);
+const sp = v => v == null || isNaN(v) ? '--' : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + sp(Math.abs(v));
 let started = false;
-
 $('startBtn').onclick = () => { started = true; $('start').remove(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
 
-// ---------- Carousel ----------
+// ---------- Pages ----------
 let page = 0;
-function goto(i) {
-  page = i; $('slides').style.transform = `translateX(-${i * 50}%)`;
-  [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i));
-  setTimeout(() => map.invalidateSize(), 1050);
-}
+function goto(i) { page = i; $('slides').style.transform = `translateX(-${i * 33.3333}%)`; [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i)); setTimeout(() => map.invalidateSize(), 1050); }
 [...$('dots').children].forEach((d, k) => d.onclick = () => goto(k));
-setInterval(() => goto(1 - page), 15000);
+setInterval(() => goto((page + 1) % 3), 15000);
 
 // ---------- Carte ----------
 const map = L.map('map', { zoomControl: false }).setView([46, 2], 5);
-const esri='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-L.tileLayer(esri+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri',maxZoom:12}).addTo(map);
-L.tileLayer(esri+'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:12}).addTo(map);
-const planeSvg = '<svg width="38" height="38" viewBox="0 0 24 24"><path fill="#ffb938" stroke="#000" stroke-width=".6" d="M12 1l2 7 9 5v2l-9-2-1 5 3 2v1l-5-1-5 1v-1l3-2-1-5-9 2v-2l9-5z"/></svg>';
-const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: 'plane', html: planeSvg, iconSize: [38, 38], iconAnchor: [19, 19] }) });
-const trail = L.polyline([], { color: '#3ddc97', weight: 3 }).addTo(map);
-const routeLine = L.polyline([], { color: '#8aa4ff', weight: 2, dashArray: '6 8' }).addTo(map);
-let plan = null, pos = null, first = true;
-
+const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 12 }).addTo(map);
+L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12 }).addTo(map);
+const planeSvg = '<div class="pl" style="width:40px;height:40px;transition:transform .6s"><svg width="40" height="40" viewBox="0 0 24 24"><path fill="#c8a96b" stroke="#0b0f14" stroke-width=".7" d="M12 1l2 7 9 5v2l-9-2-1 5 3 2v1l-5-1-5 1v-1l3-2-1-5-9 2v-2l9-5z"/></svg></div>';
+const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: '', html: planeSvg, iconSize: [40, 40], iconAnchor: [20, 20] }) });
+const trail = L.polyline([], { color: '#6fcf97', weight: 3 }).addTo(map);
+const routeLine = L.polyline([], { color: '#c8a96b', weight: 2, dashArray: '6 8', opacity: .8 }).addTo(map);
+let plan = null, pos = null, first = true, gs = 0;
 db.ref('plan').on('value', s => {
   plan = s.val(); if (!plan) return;
-  const pts = plan.points.map(p => [p.lat, p.lon]);
-  routeLine.setLatLngs(pts); map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
-  $('route').textContent = `${plan.origin} → ${plan.dest}`; eta();
+  routeLine.setLatLngs(plan.points.map(p => [p.lat, p.lon])); map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+  $('route').textContent = $('routeH').textContent = `${plan.origin} → ${plan.dest}`; eta();
 });
 
-// ---------- Calculs ----------
+// ---------- ETA ----------
 const R = 3440.065, rad = x => x * Math.PI / 180;
 const nm = (a, b) => { const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
-let gs = 0;
 function eta() {
   if (!plan || !pos) return;
   const P = plan.points.map(p => [p.lat, p.lon]);
   let i = 0, best = 1e9; P.forEach((p, k) => { const d = nm(pos, p); if (d < best) { best = d; i = k; } });
   if (i < P.length - 1 && nm(pos, P[i + 1]) < nm(P[i], P[i + 1])) i++;
   let rest = nm(pos, P[i]); for (let k = i; k < P.length - 1; k++) rest += nm(P[k], P[k + 1]);
-  const t = new Date(Date.now() + rest / Math.max(gs, 120) * 3600000);
-  $('eta').textContent = t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
-  $('etaLocal').textContent = t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  $('dist').textContent = Math.round(rest) + ' nm';
+  const t = new Date(Date.now() + rest / Math.max(gs, 120) * 3600000), o = { hour: '2-digit', minute: '2-digit' };
+  $('eta').textContent = $('etaH').textContent = t.toLocaleTimeString('fr-FR', { ...o, timeZone: 'UTC' });
+  $('etaLocal').textContent = t.toLocaleTimeString('fr-FR', o); $('dist').textContent = Math.round(rest) + ' nm';
 }
 
-// ---------- Données vol ----------
+// ---------- Vol (2 s) ----------
 let lastRx = 0;
-const n = (v, d = 0) => v == null ? '--' : Number(v).toFixed(d);
 db.ref('flight').on('value', s => {
-  const f = s.val(); if (!f) return; lastRx = Date.now();
-  $('alt').textContent = n(f.alt_ft).replace(/\B(?=(\d{3})+$)/g, ' ') + ' ft';
-  $('gs').textContent = n(f.gs_kt) + ' kt'; $('hdg').textContent = n(f.hdg) + '°'; $('vs').textContent = n(f.vs_fpm) + ' ft/min';
+  const f = s.val(); if (!f) return; lastRx = Date.now(); gs = f.gs_kt || 0;
+  $('alt').textContent = sp(f.alt_ft) + ' ft'; $('gs').textContent = n(f.gs_kt) + ' kt'; $('hdg').textContent = n(f.hdg) + '°';
   $('temp').textContent = n(f.temp_c) + ' °C'; $('wind').textContent = `${n(f.wind_dir)}° / ${n(f.wind_kt)} kt`;
   $('press').textContent = n(f.press_hpa) + ' hPa'; $('vis').textContent = f.vis_m == null ? '--' : (f.vis_m / 1000).toFixed(0) + ' km';
-  $('precip').textContent = { none: 'Aucune', rain: 'Pluie', snow: 'Neige' }[f.precip] || '--';
-  $('simutc').textContent = f.sim_utc;
-  gs = f.gs_kt || 0;
+  $('precip').textContent = { none: 'Aucune', rain: 'Pluie', snow: 'Neige' }[f.precip] || '--'; $('simutc').textContent = f.sim_utc;
   if (f.lat != null) {
     pos = [f.lat, f.lon]; if (!planeMk._map) planeMk.addTo(map);
     planeMk.setLatLng(pos); planeMk.getElement().firstChild.style.transform = `rotate(${f.hdg || 0}deg)`;
-    const t = trail.getLatLngs(), l = t[t.length - 1];
-    if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
-    if (first && !plan) { map.setView(pos, 7); first = false; }
-    eta();
+    const t = trail.getLatLngs(), l = t[t.length - 1]; if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
+    if (first && !plan) { map.setView(pos, 7); first = false; } eta();
   }
 });
 setInterval(() => {
-  const d = new Date();
-  $('utc').textContent = d.toLocaleTimeString('fr-FR', { timeZone: 'UTC' }) + ' UTC';
-  $('real').textContent = d.toLocaleTimeString('fr-FR');
-  const on = Date.now() - lastRx < 10000, st = $('status'); st.classList.toggle('live', on);
-  st.lastChild.textContent = on ? 'Simulateur connecté' : 'Simulateur hors ligne';
+  const d = new Date(), o = { hour: '2-digit', minute: '2-digit' };
+  $('tLocal').textContent = d.toLocaleTimeString('fr-FR', o); $('tUtc').textContent = d.toLocaleTimeString('fr-FR', { ...o, timeZone: 'UTC' });
+  $('utc').textContent = d.toLocaleTimeString('fr-FR', { timeZone: 'UTC' }); $('real').textContent = d.toLocaleTimeString('fr-FR');
+  const on = Date.now() - lastRx < 10000; $('status').classList.toggle('live', on); $('status').lastChild.textContent = on ? 'Simulateur connecté' : 'Simulateur hors ligne';
 }, 1000);
+
+// ---------- Horizon artificiel ----------
+(function () {
+  let s = '', r = '';
+  for (const p of [-20, -15, -10, -5, 5, 10, 15, 20]) { const y = -p * 5, w = p % 10 ? 22 : 45; s += `<line x1="${-w}" x2="${w}" y1="${y}" y2="${y}"/>` + (p % 10 ? '' : `<text x="${-w - 6}" y="${y + 4}" text-anchor="end" stroke="none">${Math.abs(p)}</text><text x="${w + 6}" y="${y + 4}" stroke="none">${Math.abs(p)}</text>`); }
+  $('lad').innerHTML = s;
+  for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) r += `<line x1="0" x2="0" y1="-140" y2="${a % 30 ? -147 : -152}" transform="rotate(${a})"/>`;
+  $('roll').innerHTML = r;
+})();
+function pfd(v) {
+  const ias = v.ias || 0, alt = v.alt || 0, h = v.hdg || 0;
+  $('hor').setAttribute('transform', `rotate(${-(v.bank || 0)}) translate(0 ${(v.pitch || 0) * 5})`);
+  $('roll').setAttribute('transform', `rotate(${-(v.bank || 0)})`);
+  let s = ''; for (let k = Math.floor((ias - 80) / 10) * 10; k <= ias + 80; k += 10) { if (k < 0) continue; const y = -(k - ias) * 2; s += `<line x1="-126" x2="-120" y1="${y}" y2="${y}"/>` + (k % 20 ? '' : `<text x="-132" y="${y + 4}" text-anchor="end">${k}</text>`); } $('tIasG').innerHTML = s;
+  s = ''; for (let k = Math.floor((alt - 800) / 100) * 100; k <= alt + 800; k += 100) { const y = -(k - alt) * 0.2; s += `<line x1="120" x2="126" y1="${y}" y2="${y}"/>` + (k % 200 ? '' : `<text x="132" y="${y + 4}">${k}</text>`); } $('tAltG').innerHTML = s;
+  s = ''; for (let k = Math.floor((h - 50) / 10) * 10; k <= h + 50; k += 10) { const x = (k - h) * 4, a = ((k % 360) + 360) % 360, c = { 0: 'N', 90: 'E', 180: 'S', 270: 'O' }[a]; s += `<line x1="${x}" x2="${x}" y1="160" y2="${a % 30 ? 166 : 170}"/><text x="${x}" y="190" text-anchor="middle">${c || String(a / 10).padStart(2, '0')}</text>`; } $('tHdgG').innerHTML = s;
+  $('vIas').textContent = Math.round(ias); $('vAlt').textContent = sp(alt); $('vHdg').textContent = String(Math.round(h) % 360).padStart(3, '0') + '°';
+  $('vVs').textContent = 'V/S ' + sg(Math.round((v.vs || 0) / 10) * 10);
+  $('yk').style.left = 50 + (v.yoke_x || 0) * 50 + '%'; $('yk').style.top = 50 - (v.yoke_y || 0) * 50 + '%'; $('rd').style.left = 50 + (v.rudder || 0) * 50 + '%';
+}
+db.ref('live').on('value', s => { const v = s.val(); if (v) { lastRx = Date.now(); pfd(v); } });
+
+// ---------- Moteurs + pilote automatique ----------
+db.ref('systems').on('value', s => {
+  const d = s.val(); if (!d) return;
+  $('engs').innerHTML = (d.eng || []).map((e, i) => { const r = e.n1 ?? e.rpm_pct, c = x => Math.max(0, Math.min(100, x || 0));
+    return `<div class="eng"><div class="eh"><b>Moteur ${i + 1}</b><span>${e.on ? 'En marche' : 'Arrêté'}</span></div><div class="trk"><i style="width:${c(r)}%"></i><u style="left:${c(e.thr)}%"></u></div><div class="ev"><span>Régime <b>${n(r, 1)} %</b></span><span>Manette <b>${n(e.thr)} %</b></span></div></div>`; }).join('');
+  const a = d.ap || {}, m = [['A/P', a.master], ['F/D', a.fd], ['A/T', a.at], ['HDG', a.hdg], ['NAV', a.nav], ['ALT', a.alt], ['V/S', a.vs], ['SPD', a.spd], ['APPR', a.appr]];
+  $('chips').innerHTML = m.map(([t, o]) => `<span class="chip${o ? ' on' : ''}">${t}</span>`).join('');
+  $('sAlt').textContent = sp(a.sel_alt); $('sHdg').textContent = a.sel_hdg == null ? '--' : String(Math.round(a.sel_hdg) % 360).padStart(3, '0') + '°';
+  $('sSpd').textContent = n(a.sel_spd); $('sVs').textContent = a.sel_vs == null ? '--' : sg(a.sel_vs);
+});
+
+// ---------- Événements ----------
+let evFirst = true, evTs = 0;
+db.ref('events').on('value', s => {
+  const e = s.val(); if (!e || !e.last) return;
+  $('evt').textContent = e.last.text; $('evtt').textContent = e.last.utc + ' UTC';
+  $('evlist').innerHTML = (e.recent || []).map(r => `<li><time>${r.utc}</time><span>${r.text}</span></li>`).join('');
+  if (!evFirst && e.last.ts !== evTs) { $('evt').classList.add('new'); setTimeout(() => $('evt').classList.remove('new'), 5000); }
+  evFirst = false; evTs = e.last.ts;
+});
 
 // ---------- Signs + carillon ----------
 let prev = null;
@@ -219,6 +309,7 @@ if (PILOT) {
   });
   $('tritone').onended = () => { if (pc) pa.child('chimeDone').set(true); };
 }
+
 </script>
 </body>
 </html>
