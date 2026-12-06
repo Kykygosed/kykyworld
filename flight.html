@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabin Display</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#070b14;--panel:#0f1626cc;--line:#ffffff17;--txt:#e8eefc;--dim:#8a97b4;--amber:#ffb938;--ok:#3ddc97;--bad:#ff5d5d}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:radial-gradient(circle at 50% -10%,#16254a,var(--bg) 60%);color:var(--txt);font-family:Sora,system-ui,sans-serif;overflow:hidden}
+header{height:112px;display:flex;justify-content:center;align-items:center;gap:20px;position:relative}
+.signs{display:flex;align-items:center;justify-content:center;gap:44px;height:84px;padding:0 44px;border-radius:24px;background:#000;border:1px solid var(--line)}
+.signs img{height:54px;width:auto;display:block;filter:grayscale(1) brightness(.22);transition:.4s}
+.signs img.on{filter:drop-shadow(0 0 12px #ffb93899)}
+#status{position:absolute;right:24px;top:20px;font-size:12px;color:var(--dim);display:flex;align-items:center;gap:8px}
+#status i{width:9px;height:9px;border-radius:50%;background:var(--bad)}#status.live i{background:var(--ok)}
+main{height:calc(100% - 112px);overflow:hidden}
+#slides{display:flex;width:200%;height:100%;transition:transform 1s cubic-bezier(.65,0,.25,1)}
+.page{width:50%;height:100%;padding:0 24px 40px}
+#map{height:100%;border-radius:26px;border:1px solid var(--line);background:#0b1220}
+.leaflet-container{font-family:Sora}
+.grid{height:100%;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:26px 32px;backdrop-filter:blur(14px);display:flex;flex-direction:column;justify-content:center;gap:14px}
+.card h2{font-size:15px;font-weight:400;color:var(--dim)}
+.big{font-size:clamp(34px,5.4vw,72px);font-weight:700;line-height:1}
+.row{display:flex;gap:30px;flex-wrap:wrap}.row div{display:flex;flex-direction:column;gap:4px}
+.row b{font-size:clamp(18px,2.2vw,30px);font-weight:600}.row span{font-size:12px;color:var(--dim)}
+.eta{color:var(--amber)}
+#dots{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+#dots button{width:34px;height:5px;border:0;border-radius:3px;background:#ffffff30;cursor:pointer}#dots button.on{background:var(--amber)}
+#badge{position:fixed;left:24px;top:36px;display:none;background:var(--bad);color:#fff;border-radius:30px;padding:8px 18px;font-size:13px;z-index:5}
+#start{position:fixed;inset:0;z-index:2000;background:#070b14ee;display:grid;place-items:center}
+button.cta{font:600 18px Sora;color:#1a1200;background:var(--amber);border:0;border-radius:40px;padding:16px 38px;cursor:pointer}
+#pa{position:fixed;right:24px;bottom:34px;z-index:1000;display:none}
+#pa.cta{box-shadow:0 8px 30px #0008}#pa.live{background:var(--bad);color:#fff}#pa.wait{background:#fff3;color:#fff}
+.plane svg{transition:transform .5s}
+@media(max-width:800px){.grid{grid-template-columns:1fr;grid-template-rows:repeat(4,auto);overflow:auto}}
+</style>
+</head>
+<body>
+<div id="start"><button class="cta" id="startBtn">Démarrer l'affichage</button></div>
+<header>
+  <div class="signs"><img id="sb" src="seatbelt.png" alt="Fasten seat belt"><img id="ns" src="nosmoking.png" alt="No smoking"></div>
+  <div id="status"><i></i><span>Simulateur hors ligne</span></div>
+</header>
+<main>
+ <div id="slides">
+  <section class="page"><div id="map"></div></section>
+  <section class="page"><div class="grid">
+    <div class="card"><h2>Météo</h2><div class="big" id="temp">--</div>
+      <div class="row"><div><b id="wind">--</b><span>Vent</span></div><div><b id="press">--</b><span>Pression</span></div><div><b id="vis">--</b><span>Visibilité</span></div><div><b id="precip">--</b><span>Précipitations</span></div></div></div>
+    <div class="card"><h2>Arrivée estimée</h2><div class="big eta" id="eta">--:--</div>
+      <div class="row"><div><b id="etaLocal">--</b><span>Heure locale</span></div><div><b id="dist">--</b><span>Distance restante</span></div><div><b id="route">--</b><span>Trajet</span></div></div></div>
+    <div class="card"><h2>Heures</h2><div class="big" id="utc">--:--</div>
+      <div class="row"><div><b id="real">--</b><span>Heure locale</span></div><div><b id="simutc">--</b><span>UTC simulateur</span></div></div></div>
+    <div class="card"><h2>Vol</h2><div class="big" id="alt">--</div>
+      <div class="row"><div><b id="gs">--</b><span>Vitesse sol</span></div><div><b id="hdg">--</b><span>Cap</span></div><div><b id="vs">--</b><span>Vitesse verticale</span></div></div></div>
+  </div></section>
+ </div>
+</main>
+<div id="badge">Annonce en cours</div>
+<div id="dots"><button class="on"></button><button></button></div>
+<button class="cta" id="pa">PA Announcement</button>
+<audio id="chime" src="chime.mp3" preload="auto"></audio>
+<audio id="tritone" src="tritone.mp3" preload="auto"></audio>
+<audio id="voice" autoplay></audio>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ====== À CONFIGURER ======
+const FIREBASE_CONFIG = { databaseURL: "https://kychat-45596-default-rtdb.firebaseio.com/" };
+// Cabine : index.html   |   Pilote (bouton PA) : index.html?role=pilot
+const PILOT = new URLSearchParams(location.search).get('role') === 'pilot';
+
+firebase.initializeApp({ databaseURL: new URLSearchParams(location.search).get('db') || FIREBASE_CONFIG.databaseURL });
+const db = firebase.database(), $ = id => document.getElementById(id);
+let started = false;
+
+$('startBtn').onclick = () => { started = true; $('start').remove(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
+
+// ---------- Carousel ----------
+let page = 0;
+function goto(i) {
+  page = i; $('slides').style.transform = `translateX(-${i * 50}%)`;
+  [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i));
+  setTimeout(() => map.invalidateSize(), 1050);
+}
+[...$('dots').children].forEach((d, k) => d.onclick = () => goto(k));
+setInterval(() => goto(1 - page), 15000);
+
+// ---------- Carte ----------
+const map = L.map('map', { zoomControl: false }).setView([46, 2], 5);
+const esri='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+L.tileLayer(esri+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri',maxZoom:12}).addTo(map);
+L.tileLayer(esri+'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:12}).addTo(map);
+const planeSvg = '<svg width="38" height="38" viewBox="0 0 24 24"><path fill="#ffb938" stroke="#000" stroke-width=".6" d="M12 1l2 7 9 5v2l-9-2-1 5 3 2v1l-5-1-5 1v-1l3-2-1-5-9 2v-2l9-5z"/></svg>';
+const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: 'plane', html: planeSvg, iconSize: [38, 38], iconAnchor: [19, 19] }) });
+const trail = L.polyline([], { color: '#3ddc97', weight: 3 }).addTo(map);
+const routeLine = L.polyline([], { color: '#8aa4ff', weight: 2, dashArray: '6 8' }).addTo(map);
+let plan = null, pos = null, first = true;
+
+db.ref('plan').on('value', s => {
+  plan = s.val(); if (!plan) return;
+  const pts = plan.points.map(p => [p.lat, p.lon]);
+  routeLine.setLatLngs(pts); map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+  $('route').textContent = `${plan.origin} → ${plan.dest}`; eta();
+});
+
+// ---------- Calculs ----------
+const R = 3440.065, rad = x => x * Math.PI / 180;
+const nm = (a, b) => { const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+let gs = 0;
+function eta() {
+  if (!plan || !pos) return;
+  const P = plan.points.map(p => [p.lat, p.lon]);
+  let i = 0, best = 1e9; P.forEach((p, k) => { const d = nm(pos, p); if (d < best) { best = d; i = k; } });
+  if (i < P.length - 1 && nm(pos, P[i + 1]) < nm(P[i], P[i + 1])) i++;
+  let rest = nm(pos, P[i]); for (let k = i; k < P.length - 1; k++) rest += nm(P[k], P[k + 1]);
+  const t = new Date(Date.now() + rest / Math.max(gs, 120) * 3600000);
+  $('eta').textContent = t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+  $('etaLocal').textContent = t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  $('dist').textContent = Math.round(rest) + ' nm';
+}
+
+// ---------- Données vol ----------
+let lastRx = 0;
+const n = (v, d = 0) => v == null ? '--' : Number(v).toFixed(d);
+db.ref('flight').on('value', s => {
+  const f = s.val(); if (!f) return; lastRx = Date.now();
+  $('alt').textContent = n(f.alt_ft).replace(/\B(?=(\d{3})+$)/g, ' ') + ' ft';
+  $('gs').textContent = n(f.gs_kt) + ' kt'; $('hdg').textContent = n(f.hdg) + '°'; $('vs').textContent = n(f.vs_fpm) + ' ft/min';
+  $('temp').textContent = n(f.temp_c) + ' °C'; $('wind').textContent = `${n(f.wind_dir)}° / ${n(f.wind_kt)} kt`;
+  $('press').textContent = n(f.press_hpa) + ' hPa'; $('vis').textContent = f.vis_m == null ? '--' : (f.vis_m / 1000).toFixed(0) + ' km';
+  $('precip').textContent = { none: 'Aucune', rain: 'Pluie', snow: 'Neige' }[f.precip] || '--';
+  $('simutc').textContent = f.sim_utc;
+  gs = f.gs_kt || 0;
+  if (f.lat != null) {
+    pos = [f.lat, f.lon]; if (!planeMk._map) planeMk.addTo(map);
+    planeMk.setLatLng(pos); planeMk.getElement().firstChild.style.transform = `rotate(${f.hdg || 0}deg)`;
+    const t = trail.getLatLngs(), l = t[t.length - 1];
+    if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
+    if (first && !plan) { map.setView(pos, 7); first = false; }
+    eta();
+  }
+});
+setInterval(() => {
+  const d = new Date();
+  $('utc').textContent = d.toLocaleTimeString('fr-FR', { timeZone: 'UTC' }) + ' UTC';
+  $('real').textContent = d.toLocaleTimeString('fr-FR');
+  const on = Date.now() - lastRx < 10000, st = $('status'); st.classList.toggle('live', on);
+  st.lastChild.textContent = on ? 'Simulateur connecté' : 'Simulateur hors ligne';
+}, 1000);
+
+// ---------- Signs + carillon ----------
+let prev = null;
+db.ref('switches').on('value', s => {
+  const v = s.val(); if (!v) return;
+  $('sb').classList.toggle('on', !!v.seatbelt); $('ns').classList.toggle('on', !!v.no_smoking);
+  if (prev && started && (prev.seatbelt !== !!v.seatbelt || prev.no_smoking !== !!v.no_smoking)) { $('chime').currentTime = 0; $('chime').play(); }
+  prev = { seatbelt: !!v.seatbelt, no_smoking: !!v.no_smoking };
+});
+
+// ---------- PA Announcement (WebRTC, signalisation via Firebase) ----------
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const pa = db.ref('pa'); let pc = null, mic = null;
+function closePC() { $('badge').style.display = 'none'; if (pc) { pc.close(); pc = null; } if (mic) { mic.getTracks().forEach(t => t.stop()); mic = null; } }
+const addIce = c => pc && pc.addIceCandidate(c).catch(() => {});
+
+if (PILOT) {
+  const b = $('pa'); b.style.display = 'block';
+  const setBtn = (c, t) => { b.className = 'cta ' + c; b.textContent = t; };
+  const stopListen = () => ['answer', 'chimeDone', 'cabinIce'].forEach(k => pa.child(k).off());
+  const clear = () => ['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].forEach(k => pa.child(k).remove());
+  async function startPA() {
+    if (pc) return;
+    let m; try { m = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return setBtn('', 'Micro indisponible (ouvrir via localhost)'); }
+    if (pc) { m.getTracks().forEach(t => t.stop()); return; }
+    mic = m; const track = mic.getAudioTracks()[0]; track.enabled = false;
+    stopListen(); await Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => pa.child(k).remove()));
+    pc = new RTCPeerConnection(ICE); pc.addTrack(track, mic);
+    pc.onicecandidate = e => e.candidate && pa.child('pilotIce').push(e.candidate.toJSON());
+    pa.child('answer').on('value', async s => {
+      const a = s.val(); if (!a || !pc || pc.currentRemoteDescription) return;
+      await pc.setRemoteDescription(a); pa.child('cabinIce').on('child_added', c => addIce(c.val()));
+    });
+    pa.child('chimeDone').on('value', s => { if (s.val() && mic) { track.enabled = true; setBtn('live', 'En direct — Terminer'); } });
+    const o = await pc.createOffer(); await pc.setLocalDescription(o);
+    await pa.child('offer').set({ type: o.type, sdp: o.sdp, ts: Date.now() });
+    setBtn('wait', 'Carillon en cours…');
+  }
+  function stopPA() { stopListen(); closePC(); clear(); setBtn('', 'PA Announcement'); }
+  b.onclick = () => pa.child('cmd').set({ active: !pc, ts: Date.now() });
+  let firstCmd = true;  // ignore l'ancien état au chargement
+  pa.child('cmd').on('value', s => {
+    if (firstCmd) { firstCmd = false; return; }
+    const c = s.val(); c && c.active ? startPA() : stopPA();
+  });
+} else {
+  let chimeT;
+  pa.child('offer').on('value', async s => {
+    const o = s.val(); closePC();
+    if (!o || !started) return;
+    const t = $('tritone'); t.currentTime = 0;
+    t.play().catch(() => pa.child('chimeDone').set(true));
+    clearTimeout(chimeT); chimeT = setTimeout(() => pc && pa.child('chimeDone').set(true), ((isFinite(t.duration) && t.duration) || 4) * 1000 + 1200);
+    pc = new RTCPeerConnection(ICE);
+    pc.onconnectionstatechange = () => { if (pc && pc.connectionState === 'connected') $('badge').style.display = 'block'; };
+    pc.ontrack = e => { $('voice').srcObject = e.streams[0]; $('voice').play(); };
+    pc.onicecandidate = e => e.candidate && pa.child('cabinIce').push(e.candidate.toJSON());
+    await pc.setRemoteDescription(o);
+    pa.child('pilotIce').on('child_added', c => addIce(c.val()));
+    const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+    pa.child('answer').set({ type: a.type, sdp: a.sdp });
+  });
+  $('tritone').onended = () => { if (pc) pa.child('chimeDone').set(true); };
+}
+</script>
+</body>
+</html>
