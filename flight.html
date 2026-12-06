@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 :root{--bg:#0b0f14;--panel:#121820;--line:#ffffff14;--txt:#f1ece2;--dim:#8f99a5;--brass:#c8a96b;--ok:#6fcf97;--bad:#e5604f;
-  --hh:clamp(64px,11vh,104px);--fh:clamp(40px,6vh,56px);--pad:clamp(12px,2.2vw,28px);--gap:clamp(8px,1.6vh,16px)}
+  --hh:clamp(84px,14vh,132px);--fh:clamp(40px,6vh,56px);--pad:clamp(12px,2.2vw,28px);--gap:clamp(8px,1.6vh,16px)}
 /* min-width:0 partout : empêche les cases de grille/flex d'être élargies par leur contenu (cause des débordements) */
 *{box-sizing:border-box;margin:0;min-width:0}
 html,body{height:100%;background:var(--bg);color:var(--txt);font-family:Manrope,system-ui,sans-serif;overflow:hidden}
@@ -21,8 +21,8 @@ header{flex:none;height:var(--hh);padding:0 var(--pad);display:grid;grid-templat
 .brand div{overflow:hidden}
 .brand b{display:block;font-size:clamp(22px,3.6vh,30px);font-weight:700;line-height:1;color:var(--brass);white-space:nowrap}
 .brand span{display:block;font-size:clamp(12px,1.7vh,15px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.signs{display:flex;align-items:center;justify-content:center;gap:clamp(16px,3vw,44px);height:calc(var(--hh)*.7);padding:0 clamp(16px,3vw,44px);border-radius:16px;background:#000;border:1px solid var(--line)}
-.signs img{height:calc(var(--hh)*.44);width:auto;flex:none;display:block;filter:grayscale(1) brightness(.22);transition:filter .4s}
+.signs{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2vw,30px);height:calc(var(--hh)*.84);padding:0 clamp(14px,2.4vw,34px);border-radius:16px;background:#000;border:1px solid var(--line)}
+.signs img{height:calc(var(--hh)*.62);aspect-ratio:3/1;object-fit:cover;object-position:center;width:auto;flex:none;display:block;filter:grayscale(1) brightness(.22);transition:filter .4s}
 .signs img.on{filter:none}
 .times{display:flex;justify-content:flex-end;gap:clamp(12px,2.2vw,30px)}
 .times div{text-align:right;white-space:nowrap}.times b{display:block;font-size:clamp(20px,3.4vh + .5vw,32px);font-weight:600;line-height:1}.times span{font-size:clamp(9px,1.4vh,11px);color:var(--dim)}
@@ -83,6 +83,27 @@ button.cta{font:700 17px Manrope;color:#16110a;background:var(--brass);border:0;
 }
 em.sv{display:none;font-style:normal}
 @media(max-height:520px){.panel{padding:8px 12px}.panel h2{margin-bottom:3px}.g2 .panel{gap:3px}.ev{display:none}em.sv{display:inline}.eh{margin-bottom:3px}.col .panel:first-child{flex:1.7 1 0}.col:last-child .panel:first-child{flex:2 1 0}#evlist li:nth-child(n+3){display:none}.sel span{display:none}.sel{gap:4px}.sel div b{font-size:18px}.chips{margin-bottom:6px}}
+
+@media(max-width:600px){.signs img{height:calc(var(--hh)*.3)}.signs{padding:0 14px;gap:10px}}
+@media(max-width:440px){header{grid-template-columns:auto minmax(0,1fr)}.brand{display:none}}
+.times span{display:block;overflow:hidden;text-overflow:ellipsis}
+#divert{flex:none;display:none;align-items:baseline;gap:14px;padding:clamp(6px,1.2vh,10px) var(--pad);background:#e5604f26;border-bottom:1px solid #e5604f66;font-size:clamp(13px,2.2vh,18px)}
+#divert b{color:var(--bad);letter-spacing:.06em;font-size:.8em;white-space:nowrap}#dvAp{font-weight:700;white-space:nowrap}
+#dvInfo{opacity:.9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#pabtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button.cta.sm{font-size:14px;padding:12px 16px;background:#ffffff24;color:#fff;backdrop-filter:blur(6px)}
+button.cta.ico{font-size:20px;line-height:1;padding:10px 14px}
+#sheet{position:fixed;inset:0;z-index:1500;background:#000b;display:none;align-items:center;justify-content:center;padding:12px}
+#sheet .sh{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(760px,100%);max-height:88vh;max-height:88dvh;overflow:auto;padding:18px 20px}
+#sheet .shh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#sheet .shh b{font:600 22px 'Cormorant Garamond',serif;color:var(--brass)}
+#shX{background:none;border:0;color:var(--dim);font-size:22px;cursor:pointer;padding:4px 8px}
+#sheet h3{font-size:12px;font-weight:600;color:var(--dim);margin:14px 0 8px;letter-spacing:.05em;text-transform:uppercase}
+#sheet .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#sheet .gb{font:600 14px Manrope;color:var(--txt);background:#ffffff12;border:1px solid #ffffff22;border-radius:10px;padding:12px 10px;cursor:pointer;text-align:center}
+#sheet .gb.on{background:var(--bad);border-color:var(--bad);color:#fff}#sheet .gb.ok{background:var(--brass);color:#16110a;border-color:var(--brass)}#sheet .gb.stop{border-color:var(--bad);color:var(--bad);margin-top:14px;width:100%}
+#sheet input,#sheet textarea{width:100%;font:500 15px Manrope;color:var(--txt);background:#0b0f14;border:1px solid #ffffff2a;border-radius:10px;padding:12px;margin-bottom:10px;resize:vertical}
+#sheet .shm{font-size:13px;color:var(--brass);min-height:1.4em;margin-top:12px}
+#sheet .acts{display:flex;gap:8px}#sheet .acts .gb{flex:1}
 </style>
 </head>
 <body>
@@ -95,6 +116,7 @@ em.sv{display:none;font-style:normal}
   <div class="signs"><img id="sb" src="seatbelt.png" alt="Fasten seat belt"><img id="ns" src="nosmoking.png" alt="No smoking"></div>
   <div class="times"><div><b id="tLocal">--:--</b><span>Heure locale</span></div><div><b id="tUtc">--:--</b><span>UTC</span></div><div><b id="etaH" style="color:var(--brass)">--:--</b><span>Arrivée estimée (UTC)</span></div></div>
 </header>
+<div id="divert"><b>DÉROUTEMENT</b><span id="dvAp"></span><span id="dvInfo"></span></div>
 <main>
  <div id="slides">
   <section class="page"><div id="map"></div></section>
@@ -148,10 +170,13 @@ em.sv{display:none;font-style:normal}
   <div id="status"><i></i><span>Simulateur hors ligne</span></div><div id="dots"><button class="on"></button><button></button><button></button></div>
 </footer>
 <div id="badge">Annonce en cours</div>
-<div id="pabox"><small id="padiag"></small><button class="cta" id="pa">PA Announcement</button></div>
+<div id="pabox"><small id="padiag"></small><div id="pabtns"><button class="cta sm" id="bAnn">Annonces</button><button class="cta sm" id="bDiv">Déroutement</button><button class="cta sm ico" id="bGear" title="Pannes (SimConnect)" aria-label="Pannes">⚙</button><button class="cta" id="pa">PA Announcement</button></div></div>
+<div id="sheet"><div class="sh"><div class="shh"><b id="shT"></b><button id="shX" aria-label="Fermer">✕</button></div><div id="shB"></div></div></div>
 <audio id="chime" src="chime.mp3" preload="auto"></audio>
 <audio id="tritone" src="tritone.mp3" preload="auto"></audio>
 <audio id="voice" autoplay></audio>
+<audio id="music" src="annonces/boarding_music.m4a" loop preload="auto"></audio>
+<audio id="ann" preload="auto"></audio>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -165,7 +190,7 @@ const db = firebase.database(), $ = id => document.getElementById(id);
 const n = (v, d = 0) => v == null || isNaN(v) ? '--' : Number(v).toFixed(d);
 const sp = v => v == null || isNaN(v) ? '--' : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + sp(Math.abs(v));
-let started = false, onStart = () => {};
+let started = false, onStart = () => {}, nEng = 4;
 $('startBtn').onclick = () => { started = true; onStart(); $('start').remove(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
 
 // ---------- Pages ----------
@@ -183,17 +208,18 @@ const planeSvg = '<div class="pl" style="width:40px;height:40px;transition:trans
 const planeMk = L.marker([0, 0], { icon: L.divIcon({ className: '', html: planeSvg, iconSize: [40, 40], iconAnchor: [20, 20] }) });
 const trail = L.polyline([], { color: '#6fcf97', weight: 3 }).addTo(map);
 const routeLine = L.polyline([], { color: '#c8a96b', weight: 2, dashArray: '6 8', opacity: .8 }).addTo(map);
-let plan = null, pos = null, first = true, gs = 0;
+let plan = null, pos = null, first = true, gs = 0, divert = null;
 db.ref('plan').on('value', s => {
   plan = s.val(); if (!plan) return;
   routeLine.setLatLngs(plan.points.map(p => [p.lat, p.lon])); map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
-  $('route').textContent = $('routeH').textContent = `${plan.origin} → ${plan.dest}`; eta();
+  renderDivert(); eta();
 });
 
 // ---------- ETA ----------
 const R = 3440.065, rad = x => x * Math.PI / 180;
 const nm = (a, b) => { const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 function eta() {
+  if (divert && divert.airport) { ['eta', 'etaH', 'etaLocal', 'dist'].forEach(k => $(k).textContent = k === 'dist' ? '--' : '--:--'); return; }
   if (!plan || !pos) return;
   const P = plan.points.map(p => [p.lat, p.lon]);
   let i = 0, best = 1e9; P.forEach((p, k) => { const d = nm(pos, p); if (d < best) { best = d; i = k; } });
@@ -203,6 +229,15 @@ function eta() {
   $('eta').textContent = $('etaH').textContent = t.toLocaleTimeString('fr-FR', { ...o, timeZone: 'UTC' });
   $('etaLocal').textContent = t.toLocaleTimeString('fr-FR', o); $('dist').textContent = Math.round(rest) + ' nm';
 }
+
+// ---------- Déroutement (saisi par le pilote) ----------
+function renderDivert() {
+  const d = divert && divert.airport, o = plan ? plan.origin : '—';
+  $('divert').style.display = d ? 'flex' : 'none';
+  $('dvAp').textContent = d ? divert.airport : ''; $('dvInfo').textContent = d ? (divert.info || '') : '';
+  $('route').textContent = $('routeH').textContent = d ? `${o} → ${divert.airport}` : (plan ? `${plan.origin} → ${plan.dest}` : '— → —');
+}
+db.ref('diversion').on('value', s => { divert = s.val(); renderDivert(); eta(); });
 
 // ---------- Vol (2 s) ----------
 let lastRx = 0;
@@ -250,6 +285,7 @@ db.ref('live').on('value', s => { const v = s.val(); if (v) { lastRx = Date.now(
 // ---------- Moteurs + pilote automatique ----------
 db.ref('systems').on('value', s => {
   const d = s.val(); if (!d) return;
+  nEng = (d.eng || []).length || nEng;
   $('engs').innerHTML = (d.eng || []).map((e, i) => { const r = e.n1 ?? e.rpm_pct, c = x => Math.max(0, Math.min(100, x || 0));
     return `<div class="eng"><div class="eh"><b>Moteur ${i + 1}</b><span><em class="sv">${n(r, 0)} % · </em>${e.on ? 'En marche' : 'Arrêté'}</span></div><div class="trk"><i style="width:${c(r)}%"></i><u style="left:${c(e.thr)}%"></u></div><div class="ev"><span>Régime <b>${n(r, 1)} %</b></span><span>Manette <b>${n(e.thr)} %</b></span></div></div>`; }).join('');
   const a = d.ap || {}, m = [['A/P', a.master], ['F/D', a.fd], ['A/T', a.at], ['HDG', a.hdg], ['NAV', a.nav], ['ALT', a.alt], ['V/S', a.vs], ['SPD', a.spd], ['APPR', a.appr]];
@@ -280,12 +316,21 @@ db.ref('switches').on('value', s => {
 // ---------- PA Announcement (WebRTC, signalisation via Firebase) ----------
 // Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
 // Plusieurs écrans cabine peuvent donc être ouverts en même temps, sans se marcher dessus.
+const ANN = {
+  brief_fr: { src: 'annonces/briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
+  brief_en: { src: 'annonces/briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
+  desc_fr: { src: 'annonces/descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
+  desc_en: { src: 'annonces/descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
+  div_fr: { src: 'annonces/diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
+  div_en: { src: 'annonces/diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
+};
 const ICE = { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
   // relais public gratuit : sert uniquement quand la liaison directe est impossible (réseaux différents, pare-feu)
   { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
 ] };
 const pa = db.ref('pa'), cabs = pa.child('cabins');
+const badge = t => { $('badge').textContent = t; $('badge').style.display = t ? 'block' : 'none'; };
 const clearNodes = ref => Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => ref.child(k).remove()));
 
 if (PILOT) {
@@ -338,6 +383,7 @@ if (PILOT) {
     setBtn('wait', 'Carillon en cours…');
     if (!nCab) diag('Aucune cabine prête — ouvrez l’écran cabine et touchez « Démarrer »');
     try {
+      pa.child('play').set({ stop: true, ts: Date.now() });   // coupe une annonce enregistrée en cours
       await Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => pa.child(k).remove()));  // anciens nœuds (ancienne version)
       cabs.on('child_added', c => link(c.key).catch(e => diag('Erreur liaison : ' + (e.code || e.message))));
       tok.t1 = setTimeout(() => { if (ses === tok && !tok.open && !Object.values(peers).some(p => p.done)) diag('Aucune cabine n’a répondu — l’écran cabine est-il ouvert et démarré ?'); }, 12000);
@@ -367,12 +413,12 @@ if (PILOT) {
   const join = () => { me.onDisconnect().remove(); me.set({ ts: Date.now() }); };
   onStart = join;
   db.ref('.info/connected').on('value', s => { if (s.val() && started) join(); });   // reconnexion réseau : on se ré-annonce
-  const badge = t => { $('badge').textContent = t; $('badge').style.display = t ? 'block' : 'none'; };
   function closePC() { badge(''); if (pc) { pc.close(); pc = null; } me.child('pilotIce').off(); }
 
   me.child('offer').on('value', async s => {
     const o = s.val(); closePC();
     if (!o || !started) return;
+    stopAnn();   // une annonce micro coupe l'annonce enregistrée
     const t = $('tritone'); t.pause(); t.currentTime = 0;
     let fin = false;
     const done = () => { if (fin) return; fin = true; clearTimeout(chimeT); me.child('chimeDone').set(true); };
@@ -398,6 +444,105 @@ if (PILOT) {
   });
 }
 
+
+// ---------- Annonces enregistrées : lecture sur les écrans cabine ----------
+let annTok = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function fade(a, to, ms) {
+  clearInterval(a._k);
+  return new Promise(res => {
+    const from = a.volume, t0 = performance.now();
+    a._k = setInterval(() => { const p = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * p)); if (p >= 1) { clearInterval(a._k); res(); } }, 50);
+  });
+}
+function stopAnn() { annTok++; ['ann', 'music', 'tritone'].forEach(i => { const a = $(i); clearInterval(a._k); a.pause(); }); }
+async function playAnn(id) {
+  const a = ANN[id]; if (!a) return;
+  stopAnn(); const tok = annTok, alive = () => tok === annTok, voice = $('ann'), music = $('music'), tri = $('tritone');
+  badge('Annonce en cours');
+  try {
+    await new Promise(res => { tri.onended = res; tri.currentTime = 0; tri.play().catch(res); setTimeout(res, 6000); });   // carillon
+    if (!alive()) return;
+    if (a.music) {                                                   // musique d'embarquement en fond du briefing
+      music.currentTime = 0; music.volume = 0; music.play().catch(() => {});
+      await fade(music, .35, 1500); await sleep(1500); if (!alive()) return;
+      fade(music, .12, 800);                                         // on baisse la musique sous la voix
+    }
+    voice.src = a.src; voice.volume = 1;
+    await new Promise(res => { voice.onended = res; voice.onerror = res; voice.play().catch(res); });
+    if (!alive()) return;
+    if (a.music) { await fade(music, .3, 800); await sleep(5000); if (!alive()) return; await fade(music, 0, 3000); music.pause(); }
+  } catch (e) { console.error('[annonce]', e); }
+  if (alive()) badge('');
+}
+if (!PILOT) {
+  let firstPlay = true;
+  pa.child('play').on('value', s => {
+    if (firstPlay) { firstPlay = false; return; }
+    const p = s.val(); if (!started || !p) return;
+    p.stop || !p.id ? stopAnn() : playAnn(p.id);
+  });
+}
+
+// ---------- Outils du pilote : annonces, déroutement, pannes ----------
+if (PILOT) {
+  const sheet = $('sheet'), shB = $('shB');
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const msgEl = el('p', 'shm');
+  const msg = t => { msgEl.textContent = t; };
+  const show = (title, node, kind) => { $('shT').textContent = title; sheet.dataset.kind = kind; shB.replaceChildren(node, msgEl); sheet.style.display = 'flex'; };
+  $('shX').onclick = () => { sheet.style.display = 'none'; sheet.dataset.kind = ''; };
+  sheet.onclick = e => { if (e.target === sheet) $('shX').onclick(); };
+
+  $('bAnn').onclick = () => {
+    const w = el('div');
+    [['Briefing de sécurité (avec musique d’embarquement)', ['brief_fr', 'brief_en']], ['Descente d’urgence', ['desc_fr', 'desc_en']], ['Déroutement', ['div_fr', 'div_en']]].forEach(([t, ids]) => {
+      w.append(el('h3', '', t)); const g = el('div', 'gr');
+      ids.forEach(id => { const b = el('button', 'gb', ANN[id].lang); b.onclick = () => pa.child('play').set({ id, ts: Date.now() }).then(() => msg('Lancée : ' + ANN[id].label)).catch(e => msg('Firebase : ' + (e.code || e.message))); g.append(b); });
+      w.append(g);
+    });
+    const st = el('button', 'gb stop', '■ Arrêter l’annonce en cours');
+    st.onclick = () => pa.child('play').set({ stop: true, ts: Date.now() }).then(() => msg('Annonce arrêtée.'));
+    w.append(st); msg(''); show('Annonces', w, 'ann');
+  };
+
+  $('bDiv').onclick = () => {
+    const w = el('div'), ap = el('input'), inf = el('textarea');
+    ap.placeholder = 'Aéroport de déroutement (ex. LFLL — Lyon Saint-Exupéry)'; ap.maxLength = 60;
+    inf.placeholder = 'Informations supplémentaires (motif, heure d’arrivée estimée, correspondances…)'; inf.maxLength = 200; inf.rows = 3;
+    if (divert) { ap.value = divert.airport || ''; inf.value = divert.info || ''; }
+    const acts = el('div', 'acts'), ok = el('button', 'gb ok', 'Valider le déroutement'), no = el('button', 'gb', 'Annuler le déroutement');
+    ok.onclick = () => { const a = ap.value.trim(); if (!a) return msg('Entrez le nom de l’aéroport.'); db.ref('diversion').set({ airport: a, info: inf.value.trim(), ts: Date.now() }).then(() => msg('Déroutement affiché en haut des écrans cabine.')).catch(e => msg('Firebase : ' + (e.code || e.message))); };
+    no.onclick = () => db.ref('diversion').remove().then(() => { ap.value = inf.value = ''; msg('Déroutement annulé.'); });
+    acts.append(ok, no); w.append(ap, inf, acts); msg(''); show('Déroutement', w, 'div');
+  };
+
+  // Pannes : les clés correspondent à flight_bridge.py (événements SimConnect)
+  let fstate = {};
+  const GROUPS = () => [
+    ['Moteurs', [...Array(nEng)].map((_, i) => ['eng' + (i + 1), 'Panne moteur ' + (i + 1)])],
+    ['Incendies', [...Array(nEng)].map((_, i) => ['fire' + (i + 1), '🔥 Incendie moteur ' + (i + 1)])],
+    ['Systèmes', [['elec', 'Panne électrique'], ['hyd', 'Panne hydraulique'], ['vac', 'Panne de vide (gyros)'], ['alt1', 'Alternateur 1'], ['alt2', 'Alternateur 2']]],
+    ['Freins', [['brake', 'Freins (tous)'], ['brakeL', 'Frein gauche'], ['brakeR', 'Frein droit']]],
+    ['Capteurs', [['pitot', 'Pitot bouché'], ['static', 'Prise statique bouchée']]]
+  ];
+  const sendFail = key => db.ref('ctl/failure').set({ key, ts: Date.now() }).then(() => msg('Commande envoyée…')).catch(e => msg('Firebase : ' + (e.code || e.message)));
+  function renderFail() {
+    const w = el('div');
+    GROUPS().forEach(([t, items]) => {
+      w.append(el('h3', '', t)); const g = el('div', 'gr');
+      items.forEach(([k, l]) => { const b = el('button', 'gb' + (fstate[k] ? ' on' : ''), l + (fstate[k] ? ' — active' : '')); b.onclick = () => sendFail(k); g.append(b); });
+      w.append(g);
+    });
+    const r = el('button', 'gb stop', '✔ Tout réparer'); r.onclick = () => sendFail('__reset__'); w.append(r);
+    w.append(el('p', 'shm', 'Chaque bouton bascule la panne (activer / réparer). Flight Bridge doit tourner sur le PC du simulateur.'));
+    show('Pannes — SimConnect', w, 'fail');
+  }
+  $('bGear').onclick = () => { msg(''); renderFail(); };
+  db.ref('failures').on('value', s => { fstate = s.val() || {}; if (sheet.dataset.kind === 'fail' && sheet.style.display === 'flex') { const m = msgEl.textContent; renderFail(); msg(m); } });
+  let firstRes = true;
+  db.ref('ctl/result').on('value', s => { if (firstRes) { firstRes = false; return; } const r = s.val(); if (r) msg((r.ok ? '✓ ' : '✗ ') + r.msg); });
+}
 </script>
 </body>
 </html>
