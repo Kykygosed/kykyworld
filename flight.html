@@ -569,37 +569,24 @@ async function loadAirportLights(lat, lon, planeHdg = 0) {
   }
 
   // Requête beaucoup plus légère et rapide pour le serveur Overpass (sans regex '~')
-  const query = `[out:json][timeout:10];(way["aeroway"="runway"](around:3500,${lat},${lon});way["aeroway"="taxiway"](around:3500,${lat},${lon}););(._;>;);out body;`;
-
-  const path = "/api/interpreter";
-  const mirrors = [
-    "https://overpass-api.de" + path,
-    "https://overpass-api.de" + path,
-    "https://overpass-api.de" + path
-  ];
+    const query = `[out:json][timeout:10];(way["aeroway"="runway"](around:3500,${lat},${lon});way["aeroway"="taxiway"](around:3500,${lat},${lon}););(._;>;);out body;`;
+  const path = "/api/interpreter?data=";
+  const apiUrl = "https://overpass-api.de" + path + encodeURIComponent(query);
 
   let data = null;
-  for (const url of mirrors) {
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "data=" + encodeURIComponent(query)
-      });
-      if (res.ok) {
-        data = await res.json();
-        if (data && data.elements && data.elements.length > 0) break;
-      } else {
-        console.warn("Statut Overpass :", res.status, url);
-      }
-    } catch (e) {
-      console.warn("Erreur réseau Overpass :", e.message, url);
-    }
+  try {
+    const res = await fetch(apiUrl);
+    if (res.ok) data = await res.json();
+    else console.warn("Réponse Overpass :", res.status);
+  } catch (e) {
+    console.warn("Erreur fetch Overpass :", e);
   }
+
   if (!data || !data.elements) {
-    console.warn("Aucune donnée piste reçue d'Overpass (blocage ou timeout).");
+    console.warn("Aucune donnée piste reçue d'Overpass.");
     return;
   }
+
 
 
   const nodes = {};
