@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Air Kyky — Cabin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Widgets/widgets.css">
+<style>
+:root{--bg:#0b0f14;--panel:#121820;--line:#ffffff14;--txt:#f1ece2;--dim:#8f99a5;--brass:#c8a96b;--ok:#6fcf97;--bad:#e5604f;
+  --hh:clamp(84px,14vh,132px);--fh:clamp(40px,6vh,56px);--pad:clamp(12px,2.2vw,28px);--gap:clamp(8px,1.6vh,16px)}
+/* min-width:0 partout : empêche les cases de grille/flex d'être élargies par leur contenu (cause des débordements) */
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:Manrope,system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.serif,.times b,.brand b,.big{font-family:'Cormorant Garamond',serif}
+header{flex:none;height:var(--hh);padding:0 var(--pad);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:14px;overflow:hidden}
+.brand svg{flex:none;width:clamp(28px,4.4vh,40px);height:auto}
+.brand div{overflow:hidden}
+.brand b{display:block;font-size:clamp(22px,3.6vh,30px);font-weight:700;line-height:1;color:var(--brass);white-space:nowrap}
+.brand span{display:block;font-size:clamp(12px,1.7vh,15px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.signs{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2vw,30px);height:calc(var(--hh)*.84);padding:0 clamp(14px,2.4vw,34px);border-radius:16px;background:#000;border:1px solid var(--line)}
+.signs img{height:calc(var(--hh)*.62);aspect-ratio:3/1;object-fit:cover;object-position:center;width:auto;flex:none;display:block;filter:grayscale(1) brightness(.22);transition:filter .4s}
+.signs img.on{filter:none}
+.times{display:flex;justify-content:flex-end;gap:clamp(12px,2.2vw,30px)}
+.times div{text-align:right;white-space:nowrap}.times b{display:block;font-size:clamp(20px,3.4vh + .5vw,32px);font-weight:600;line-height:1}.times span{font-size:clamp(9px,1.4vh,11px);color:var(--dim)}
+main{flex:1 1 0;min-height:0;overflow:hidden}
+#slides{display:flex;width:300%;height:100%;transition:transform 1s cubic-bezier(.65,0,.25,1)}
+.page{flex:none;width:33.3333%;height:100%;padding:var(--gap) var(--pad)}
+footer{flex:none;height:var(--fh);padding:0 var(--pad);display:flex;align-items:center;gap:clamp(8px,1.4vw,16px);border-top:1px solid var(--line);font-size:clamp(11px,1.7vh + .1vw,14px)}
+footer .lab{color:var(--dim);white-space:nowrap;flex:none}
+#evt{flex:0 1 auto;font-weight:600;transition:color .6s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#evt.new{color:var(--brass)}
+#evtt{color:var(--brass);white-space:nowrap;flex:none}
+#status{margin-left:auto;flex:none;display:flex;align-items:center;gap:8px;font-size:clamp(10px,1.5vh,12px);color:var(--dim);white-space:nowrap}
+#status i{width:8px;height:8px;border-radius:50%;background:var(--bad)}#status.live i{background:var(--ok)}
+#dots{flex:none;display:flex;gap:8px;margin-left:clamp(6px,1.4vw,20px)}#dots button{width:28px;height:4px;border:0;border-radius:2px;background:#ffffff2e;cursor:pointer}#dots button.on{background:var(--brass)}
+#map{height:100%;border-radius:14px;border:1px solid var(--line);background:#0b1220}
+.leaflet-container{font-family:Manrope}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(10px,2vh,20px) clamp(12px,1.6vw,24px);min-height:0;overflow:hidden}
+.panel h2{font-size:clamp(11px,1.7vh,13px);font-weight:600;color:var(--dim);margin-bottom:clamp(4px,1.4vh,12px)}
+.g2{height:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.g2 .panel{display:flex;flex-direction:column;justify-content:center;gap:clamp(4px,1.4vh,14px)}
+.big{font-size:clamp(30px,min(6.4vw,11vh),92px);font-weight:500;line-height:.95;white-space:nowrap}.eta{color:var(--brass)}
+.row{display:flex;gap:clamp(10px,2vw,28px);flex-wrap:wrap}.row div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.row b{font-size:clamp(15px,min(2vw,3.4vh),26px);font-weight:600;white-space:nowrap}.row span{font-size:clamp(10px,1.5vh,12px);color:var(--dim)}
+.p3{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:var(--gap)}
+.col{display:flex;flex-direction:column;gap:var(--gap);min-height:0}.col .panel{flex:1 1 0}
+.panel.fl{display:flex;flex-direction:column}
+#engs{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:space-around;gap:clamp(4px,1vh,12px)}
+.eng{flex:none}.eh{display:flex;justify-content:space-between;gap:8px;font-size:clamp(11px,1.8vh,14px);margin-bottom:clamp(3px,.8vh,8px)}.eh span{color:var(--dim);font-size:clamp(10px,1.5vh,12px);white-space:nowrap}
+.trk{position:relative;height:clamp(7px,1.4vh,12px);border-radius:6px;background:#ffffff12}.trk i{position:absolute;left:0;top:0;bottom:0;max-width:100%;border-radius:6px;background:var(--brass);transition:width .5s}
+.trk u{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-3px;background:var(--txt);border-radius:2px;transition:left .5s}
+.ev{display:flex;justify-content:space-between;gap:8px;font-size:clamp(10px,1.5vh,12px);color:var(--dim);margin-top:clamp(3px,.8vh,7px);white-space:nowrap}.ev b{color:var(--txt)}
+.ctl{display:flex;align-items:center;gap:clamp(12px,2vw,22px)}
+.yoke{flex:none;position:relative;width:clamp(70px,16vh,118px);height:clamp(70px,16vh,118px);border:1px solid #ffffff2a;border-radius:12px;background:linear-gradient(#ffffff10,#ffffff10) center/1px 100% no-repeat,linear-gradient(#ffffff10,#ffffff10) center/100% 1px no-repeat}
+.yoke i,.rud i{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--brass);transition:left .3s,top .3s}
+.rud{position:relative;width:clamp(70px,16vh,118px);height:6px;border-radius:3px;background:#ffffff1c;margin:clamp(10px,2.4vh,22px) 0 8px}.rud i{top:3px}
+.ctl small{display:block;font-size:clamp(10px,1.5vh,12px);color:var(--dim)}
+.pfdp{padding:8px;display:flex}
+#pfd{flex:1;width:100%;height:100%;min-height:0}
+#pfd .tape line{stroke:#e8e2d6;stroke-width:1.5}#pfd .tape text{fill:#e8e2d6;font:600 12px Manrope}
+#pfd .box{fill:#0b0f14;stroke:var(--brass);stroke-width:1.5}#pfd .val{fill:#fff;font:700 17px Manrope;text-anchor:middle}
+.chips{display:flex;flex-wrap:wrap;gap:clamp(4px,1vh,8px);margin-bottom:clamp(8px,2vh,18px)}
+.chip{padding:clamp(3px,.8vh,6px) clamp(8px,1vw,12px);border-radius:8px;border:1px solid #ffffff22;color:#ffffff55;font-size:clamp(11px,1.7vh,13px);font-weight:700}.chip.on{background:var(--brass);border-color:var(--brass);color:#16110a}
+.sel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.6vh,16px)}.sel div b{display:block;font:600 clamp(20px,3.6vh,30px) 'Cormorant Garamond';white-space:nowrap}.sel span{font-size:clamp(10px,1.5vh,12px);color:var(--dim)}
+#evlist{list-style:none;padding:0;font-size:clamp(11px,1.7vh,13px);display:flex;flex-direction:column;gap:clamp(4px,1.1vh,9px)}#evlist li{display:flex;gap:12px}#evlist time{flex:none;color:var(--brass);min-width:44px}#evlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#badge{position:fixed;left:var(--pad);top:calc(var(--hh) + 16px + env(safe-area-inset-top));display:none;background:var(--bad);color:#fff;border-radius:30px;padding:8px 18px;font-size:13px;z-index:5;max-width:calc(100vw - 2*var(--pad))}
+#start{position:fixed;inset:0;z-index:2000;background:var(--bg);display:grid;place-items:center}
+button.cta{font:700 17px Manrope;color:#16110a;background:var(--brass);border:0;border-radius:10px;padding:16px 34px;cursor:pointer}
+#pabox{position:fixed;right:calc(var(--pad) + env(safe-area-inset-right));bottom:calc(var(--fh) + 18px + env(safe-area-inset-bottom));z-index:1000;display:none;flex-direction:column;align-items:flex-end;gap:6px;max-width:calc(100vw - 2*var(--pad))}
+#padiag{font-size:12px;color:var(--dim);background:#000a;border-radius:8px;padding:4px 10px;text-align:right}#padiag:empty{display:none}
+#pa{box-shadow:0 8px 30px #0008}#pa.live{background:var(--bad);color:#fff}#pa.wait{background:#fff3;color:#fff}
+@media(max-width:900px){.times div:nth-child(2){display:none}.signs{padding:0 20px;gap:22px}}
+@media(max-width:600px){.brand svg,.brand span,.times div:nth-child(1),footer .lab{display:none}#status span{display:none}.brand b{font-size:22px}}
+/* téléphone en portrait (ou très étroit) : une seule colonne, la page « systèmes » défile */
+@media(max-width:900px) and (orientation:portrait),(max-width:640px){
+  .g2{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,1fr))}
+  .p3{display:flex;flex-direction:column;overflow-y:auto}
+  .col{display:contents}.p3 .panel{flex:none;overflow:visible}#engs{flex:none;gap:14px}.p3 .pfdp{min-height:0}.p3 #pfd{height:auto}
+  .page{overflow:hidden}
+}
+em.sv{display:none;font-style:normal}
+@media(max-height:520px){.panel{padding:8px 12px}.panel h2{margin-bottom:3px}.g2 .panel{gap:3px}.ev{display:none}em.sv{display:inline}.eh{margin-bottom:3px}.col .panel:first-child{flex:1.7 1 0}.col:last-child .panel:first-child{flex:2 1 0}#evlist li:nth-child(n+3){display:none}.sel span{display:none}.sel{gap:4px}.sel div b{font-size:18px}.chips{margin-bottom:6px}}
+
+@media(max-width:600px){.signs img{height:calc(var(--hh)*.3)}.signs{padding:0 14px;gap:10px}}
+@media(max-width:440px){header{grid-template-columns:auto minmax(0,1fr)}.brand{display:none}}
+.times span{display:block;overflow:hidden;text-overflow:ellipsis}
+#divert{flex:none;display:none;align-items:baseline;gap:14px;padding:clamp(6px,1.2vh,10px) var(--pad);background:#e5604f26;border-bottom:1px solid #e5604f66;font-size:clamp(13px,2.2vh,18px)}
+#divert b{color:var(--bad);letter-spacing:.06em;font-size:.8em;white-space:nowrap}#dvAp{font-weight:700;white-space:nowrap}
+#dvInfo{opacity:.9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#pabtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button.cta.sm{font-size:14px;padding:12px 16px;background:#ffffff24;color:#fff;backdrop-filter:blur(6px)}
+button.cta.ico{font-size:20px;line-height:1;padding:10px 14px}
+#sheet{position:fixed;inset:0;z-index:1500;background:#000b;display:none;align-items:center;justify-content:center;padding:12px}
+#sheet .sh{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(760px,100%);max-height:88vh;max-height:88dvh;overflow:auto;padding:18px 20px}
+#sheet .shh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#sheet .shh b{font:600 22px 'Cormorant Garamond',serif;color:var(--brass)}
+#shX{background:none;border:0;color:var(--dim);font-size:22px;cursor:pointer;padding:4px 8px}
+#sheet h3{font-size:12px;font-weight:600;color:var(--dim);margin:14px 0 8px;letter-spacing:.05em;text-transform:uppercase}
+#sheet .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#sheet .gb{font:600 14px Manrope;color:var(--txt);background:#ffffff12;border:1px solid #ffffff22;border-radius:10px;padding:12px 10px;cursor:pointer;text-align:center}
+#sheet .gb.on{background:var(--bad);border-color:var(--bad);color:#fff}#sheet .gb.ok{background:var(--brass);color:#16110a;border-color:var(--brass)}#sheet .gb.stop{border-color:var(--bad);color:var(--bad);margin-top:14px;width:100%}
+#sheet input,#sheet textarea{width:100%;font:500 15px Manrope;color:var(--txt);background:#0b0f14;border:1px solid #ffffff2a;border-radius:10px;padding:12px;margin-bottom:10px;resize:vertical}
+#sheet .shm{font-size:13px;color:var(--brass);min-height:1.4em;margin-top:12px}
+#sheet .acts{display:flex;gap:8px}#sheet .acts .gb{flex:1}
+
+#land{position:fixed;inset:0;z-index:1800;background:#000c;display:none;align-items:center;justify-content:center;padding:12px;--gc:var(--brass)}
+#land[data-g=good]{--gc:var(--ok)}#land[data-g=bad]{--gc:var(--bad)}
+#land .lc{position:relative;width:min(860px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--gc);border-radius:20px;padding:clamp(14px,3vh,30px) clamp(16px,3vw,34px)}
+#lx{position:absolute;top:10px;right:14px;background:none;border:0;color:var(--dim);font-size:22px;cursor:pointer}
+#land .lh{display:flex;flex-direction:column;gap:2px;margin-bottom:clamp(8px,2vh,18px)}
+#land .lt{font:600 clamp(22px,4vh,32px) 'Cormorant Garamond',serif;color:var(--brass)}#lRoute{font-size:13px;color:var(--dim)}
+#land .lb{display:flex;align-items:center;justify-content:space-around;gap:clamp(12px,3vw,40px);flex-wrap:wrap;margin-bottom:clamp(10px,2.4vh,22px)}
+#lGrade{display:flex;flex-direction:column;align-items:center;line-height:1}
+#lL{font:700 clamp(64px,16vh,128px) 'Cormorant Garamond',serif;color:var(--gc)}#lLab{font-size:clamp(15px,2.4vh,20px);font-weight:700;margin-top:4px}#lSc{font-size:13px;color:var(--dim);margin-top:4px}
+#land .lm{display:flex;flex-direction:column;align-items:center}#lFpm{font:600 clamp(52px,13vh,104px) 'Cormorant Garamond',serif;line-height:1;color:var(--gc)}#land .lm span{font-size:13px;color:var(--dim)}
+#lStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:clamp(8px,1.6vh,14px)}
+#lStats div{background:#ffffff0a;border-radius:10px;padding:10px 12px}#lStats b{display:block;font-size:clamp(16px,2.6vh,20px);font-weight:700;white-space:nowrap}#lStats span{font-size:11px;color:var(--dim)}
+#lRem{list-style:none;padding:0;margin-top:12px;font-size:13px;color:var(--bad);display:flex;flex-direction:column;gap:4px}
+
+/* ===== Caméra Cesium ===== */
+main{position:relative}
+#camwin{position:absolute;inset:0;z-index:30;padding:var(--gap) var(--pad);transform:translateX(100%);transition:transform 1s cubic-bezier(.65,0,.25,1)}
+.ckp{position:relative;height:100%;border-radius:26px;overflow:hidden;background:#000;border:1px solid var(--line)}
+#cesium{position:absolute;inset:0}
+.ckp .fr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#camEv{position:absolute;left:3.5%;top:88.5%;width:55%;display:flex;flex-direction:column;gap:3px;font-size:clamp(10px,1.7vh,13px);overflow:hidden;max-height:10%}
+#camEv div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#camEv time{color:var(--brass);margin-right:10px}
+#camInfo{position:absolute;right:3.5%;top:88.5%;font:600 clamp(12px,2.3vh,18px) 'Cormorant Garamond',serif;color:var(--txt);white-space:nowrap}
+#cesCredit{position:absolute;right:3.5%;bottom:1%;font-size:9px;color:var(--dim);max-width:40%;text-align:right;line-height:1.2}
+#cesCredit img{height:14px;vertical-align:middle}#cesCredit a{color:var(--dim)}
+#camMsg{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:#000c;border-radius:10px;padding:8px 14px;font-size:13px;display:none;max-width:80%;text-align:center}
+body.cam #slides{visibility:hidden}
+body.cam #dots,body.cam .brand span,body.cam .times div:nth-child(3){display:none}
+#sheet select{width:100%;font:500 15px Manrope;color:var(--txt);background:#0b0f14;border:1px solid #ffffff2a;border-radius:10px;padding:12px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div id="start"><button class="cta" id="startBtn">Démarrer l'affichage</button></div>
+<header>
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#c8a96b" stroke-width="2.2"><circle cx="20" cy="20" r="18"/><path d="M13 29V11M13 21l12-10M17 18l9 11" stroke-linecap="round"/></svg>
+    <div><b>Air Kyky</b><span id="routeH">— → —</span></div>
+  </div>
+  <div class="signs"><img id="sb" src="seatbelt.png" alt="Fasten seat belt"><img id="ns" src="nosmoking.png" alt="No smoking"></div>
+  <div class="times"><div><b id="tLocal">--:--</b><span>Heure locale</span></div><div><b id="tUtc">--:--</b><span>UTC</span></div><div><b id="etaH" style="color:var(--brass)">--:--</b><span>Arrivée estimée (UTC)</span></div></div>
+</header>
+<div id="divert"><b>DÉROUTEMENT</b><span id="dvAp"></span><span id="dvInfo"></span></div>
+<main>
+ <div id="slides">
+  <section class="page"><div id="map"></div></section>
+  <section class="page"><div class="g2">
+    <div class="panel"><h2>Météo</h2><div class="big" id="temp">--</div>
+      <div class="row"><div><b id="wind">--</b><span>Vent</span></div><div><b id="press">--</b><span>Pression</span></div><div><b id="vis">--</b><span>Visibilité</span></div><div><b id="precip">--</b><span>Précipitations</span></div></div></div>
+    <div class="panel"><h2>Arrivée estimée</h2><div class="big eta" id="eta">--:--</div>
+      <div class="row"><div><b id="etaLocal">--</b><span>Heure locale</span></div><div><b id="dist">--</b><span>Distance restante</span></div><div><b id="route">--</b><span>Trajet</span></div></div></div>
+    <div class="panel"><h2>Heures</h2><div class="big" id="utc">--:--</div>
+      <div class="row"><div><b id="real">--</b><span>Heure locale</span></div><div><b id="simutc">--</b><span>UTC simulateur</span></div></div></div>
+    <div class="panel"><h2>Vol</h2><div class="big" id="alt">--</div>
+      <div class="row"><div><b id="gs">--</b><span>Vitesse sol</span></div><div><b id="hdg">--</b><span>Cap</span></div><div><b id="vs">--</b><span>Vitesse verticale</span></div></div></div>
+  </div></section>
+  <section class="page"><div class="p3">
+    <div class="col">
+      <div class="panel fl"><h2>Moteurs</h2><div id="engs"></div></div>
+      <div class="panel"><h2>Commandes de vol</h2><div class="ctl"><div class="yoke"><i id="yk" style="left:50%;top:50%"></i></div><div><small>Palonnier</small><div class="rud"><i id="rd" style="left:50%"></i></div><small>Manche : ailerons et profondeur</small></div></div></div>
+    </div>
+    <div class="panel pfdp">
+      <svg id="pfd" viewBox="-210 -170 420 390">
+        <defs><clipPath id="cw"><rect x="-190" y="-150" width="380" height="300" rx="10"/></clipPath><clipPath id="ch"><rect x="-190" y="156" width="380" height="50"/></clipPath></defs>
+        <g clip-path="url(#cw)">
+          <g id="hor"><rect x="-700" y="-1400" width="1400" height="1400" fill="#2c6ba3"/><rect x="-700" y="0" width="1400" height="1400" fill="#6a4c30"/><line x1="-700" x2="700" stroke="#fff" stroke-width="2"/><g id="lad" stroke="#fff" stroke-width="1.5" fill="#fff" font-size="11" font-family="Manrope"></g></g>
+          <rect x="-190" y="-150" width="70" height="300" fill="#0b0f14" opacity=".62"/><rect x="120" y="-150" width="70" height="300" fill="#0b0f14" opacity=".62"/>
+          <g class="tape" id="tIasG"></g><g class="tape" id="tAltG"></g>
+        </g>
+        <g id="roll" fill="none" stroke="#fff" stroke-width="2"></g>
+        <path d="M0 -130 L-6 -118 H6Z" fill="#c8a96b"/>
+        <path d="M-70 0H-28V12M70 0H28V12" stroke="#c8a96b" stroke-width="4" fill="none"/><circle r="4" fill="#c8a96b"/>
+        <rect class="box" x="-190" y="-14" width="72" height="28" rx="5"/><text class="val" id="vIas" x="-154" y="6">--</text>
+        <rect class="box" x="118" y="-14" width="72" height="28" rx="5"/><text class="val" id="vAlt" x="154" y="6">--</text>
+        <text x="-154" y="-130" text-anchor="middle" fill="#8f99a5" font-size="11" font-family="Manrope">kt</text>
+        <text x="154" y="-130" text-anchor="middle" fill="#8f99a5" font-size="11" font-family="Manrope">ft</text>
+        <text id="vVs" x="154" y="138" text-anchor="middle" fill="#c8a96b" font-size="12" font-weight="700" font-family="Manrope">V/S --</text>
+        <rect x="-190" y="156" width="380" height="50" rx="8" fill="#121820" stroke="#ffffff22"/>
+        <g clip-path="url(#ch)"><g class="tape" id="tHdgG"></g></g>
+        <path d="M0 158 l-6 -9 h12z" fill="#c8a96b"/><rect class="box" x="-26" y="196" width="52" height="22" rx="5"/><text class="val" id="vHdg" x="0" y="212" style="font-size:14px">---°</text>
+      </svg>
+    </div>
+    <div class="col">
+      <div class="panel"><h2>Pilote automatique</h2>
+        <div class="chips" id="chips"></div>
+        <div class="sel"><div><b id="sAlt">--</b><span>Altitude sélectionnée (ft)</span></div><div><b id="sHdg">--</b><span>Cap sélectionné</span></div><div><b id="sSpd">--</b><span>Vitesse sélectionnée (kt)</span></div><div><b id="sVs">--</b><span>Vitesse verticale (ft/min)</span></div></div></div>
+      <div class="panel"><h2>Derniers événements</h2><ul id="evlist"><li>En attente de données…</li></ul></div>
+    </div>
+  </div></section>
+ </div>
+ <div id="camwin"><div class="ckp"><div id="cesium"></div>
+  <svg class="fr" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#0a0d12" fill-rule="evenodd" d="M0 0H100V100H0Z M2.5 14L32 8L33 86L2.5 82Z M34 7H66L65.5 86H34.5Z M97.5 14L68 8L67 86L97.5 82Z"/></svg>
+  <div id="camEv"></div><div id="camInfo"></div><div id="cesCredit"></div><div id="camMsg"></div></div></div>
+</main>
+<footer>
+  <span class="lab">Dernier événement</span><span id="evt">—</span><span id="evtt"></span>
+  <div id="status"><i></i><span>Simulateur hors ligne</span></div><div id="dots"><button class="on"></button><button></button><button></button></div>
+</footer>
+<div id="badge">Annonce en cours</div>
+<div id="pabox"><small id="padiag"></small><div id="pabtns"><button class="cta sm" id="bAnn">Annonces</button><button class="cta sm" id="bDiv">Déroutement</button><button class="cta sm" id="bCam">📷 Mode caméra</button><button class="cta sm" id="bScn">Scènes 3D</button><button class="cta sm ico" id="bGear" title="Pannes (SimConnect)" aria-label="Pannes">⚙</button><button class="cta" id="pa">PA Announcement</button></div></div>
+<div id="land"><div class="lc"><button id="lx" aria-label="Fermer">✕</button>
+  <div class="lh"><span class="lt">Atterrissage</span><span id="lRoute"></span></div>
+  <div class="lb"><div id="lGrade"><b id="lL"></b><span id="lLab"></span><small id="lSc"></small></div><div class="lm"><b id="lFpm"></b><span>ft/min à l’impact</span></div></div>
+  <div id="lStats"></div><ul id="lRem"></ul></div></div>
+<div id="sheet"><div class="sh"><div class="shh"><b id="shT"></b><button id="shX" aria-label="Fermer">✕</button></div><div id="shB"></div></div></div>
+<audio id="chime" src="chime.mp3" preload="auto"></audio>
+<audio id="tritone" src="tritone.mp3" preload="auto"></audio>
+<audio id="voice" autoplay></audio>
+<audio id="music" src="annonces/boarding_music.m4a" loop preload="auto"></audio>
+<audio id="ann" preload="auto"></audio>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Cesium.js"></script>
+<script>
+// ====== À CONFIGURER (inutile si la page est ouverte depuis l'application, qui ajoute ?db=...) ======
+const FIREBASE_CONFIG = { databaseURL: "https://kychat-45596-default-rtdb.firebaseio.com/" };
+const QS = new URLSearchParams(location.search), PILOT = QS.get('role') === 'pilot';
+firebase.initializeApp({ databaseURL: QS.get('db') || FIREBASE_CONFIG.databaseURL });
+const db = firebase.database(), $ = id => document.getElementById(id);
+const n = (v, d = 0) => v == null || isNaN(v) ? '--' : Number(v).toFixed(d);
+const sp = v => v == null || isNaN(v) ? '--' : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + sp(Math.abs(v));
+let started = false, onStart = () => {}, nEng = 4;
+$('startBtn').onclick = () => { started = true; onStart(); $('start').remove(); [$('chime'), $('tritone')].forEach(a => a.play().then(() => { a.pause(); a.currentTime = 0 }).catch(() => {})); };
+
+// ---------- Pages ----------
+let page = 0;
+function goto(i) { page = i; $('slides').style.transform = `translateX(-${i * 33.3333}%)`; [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i)); setTimeout(() => map.invalidateSize(), 1050); }
+[...$('dots').children].forEach((d, k) => d.onclick = () => goto(k));
+// État normal : carte → caméra → infos → caméra → avion → caméra… (15 s chacun). État caméra : fenêtre fixe.
+const SEQ = [0, 'cam', 1, 'cam', 2, 'cam'], viewHooks = [];
+let seqI = 0, viewMode = 'normal', camShown = false;
+function showCam(on, instant) {
+  const c = $('camwin'); camShown = on; if (typeof setCamRate === 'function') setCamRate(on);
+  c.style.transition = instant ? 'none' : '';
+  if (on) c.style.transform = 'translateX(0)';
+  else if (instant) c.style.transform = 'translateX(100%)';
+  else { c.style.transform = 'translateX(-100%)'; setTimeout(() => { if (!camShown) { c.style.transition = 'none'; c.style.transform = 'translateX(100%)'; } }, 1100); }
+}
+const applyStep = x => { if (x === 'cam') showCam(true); else { showCam(false); goto(x); } };
+function setMode(m) {
+  viewMode = m; document.body.classList.toggle('cam', m === 'camera');
+  if (m === 'camera') showCam(true, true); else { seqI = 0; showCam(false, true); goto(0); }
+  viewHooks.forEach(f => f());
+}
+setInterval(() => { if (viewMode === 'camera') return; seqI = (seqI + 1) % SEQ.length; applyStep(SEQ[seqI]); }, 15000);
+db.ref('view').on('value', s => { const v = s.val(); setMode(v && v.mode === 'camera' ? 'camera' : 'normal'); });
+
+// ---------- Carte ----------
+const map = L.map('map', { zoomControl: false }).setView([46, 2], 5);
+const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 12 }).addTo(map);
+L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12 }).addTo(map);
+const planeSvg = '<div class="pl" style="width:40px;height:40px;transition:transform .6s"><svg width="40" height="40" viewBox="0 0 24 24"><path fill="#c8a96b" stroke="#0b0f14" stroke-width=".7" d="M12 1l2 7 9 5v2l-9-2-1 5 3 2v1l-5-1-5 1v-1l3-2-1-5-9 2v-2l9-5z"/></svg></div>';
+const CONC = 'data:image/png;base64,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';
+let planeKind = 'default', lastHdg = 0;
+const planeHtml = k => k === 'concorde'
+  ? `<div class="pl" style="width:56px;height:56px;transition:transform .6s"><img src="${CONC}" width="56" height="56" alt="" style="display:block;filter:drop-shadow(0 1px 3px #000a)"></div>`
+  : planeSvg;
+const planeIcon = k => { const z = k === 'concorde' ? 56 : 40; return L.divIcon({ className: '', html: planeHtml(k), iconSize: [z, z], iconAnchor: [z / 2, z / 2] }); };
+const planeMk = L.marker([0, 0], { icon: planeIcon('default') });
+function rotPlane() { const e = planeMk.getElement(); if (e && e.firstChild) e.firstChild.style.transform = `rotate(${lastHdg}deg)`; }
+// icône choisie par le pilote (⚙ → Paramètres), partagée par tous les écrans
+db.ref('settings/planeIcon').on('value', s => { planeKind = s.val() === 'concorde' ? 'concorde' : 'default'; planeMk.setIcon(planeIcon(planeKind)); rotPlane(); });
+const trail = L.polyline([], { color: '#6fcf97', weight: 3 }).addTo(map);
+const routeLine = L.polyline([], { color: '#c8a96b', weight: 2, dashArray: '6 8', opacity: .8 }).addTo(map);
+let plan = null, pos = null, first = true, gs = 0, divert = null;
+db.ref('plan').on('value', s => {
+  plan = s.val(); if (!plan) return;
+  routeLine.setLatLngs(plan.points.map(p => [p.lat, p.lon])); map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+  renderDivert(); eta();
+});
+
+// ---------- ETA ----------
+const R = 3440.065, rad = x => x * Math.PI / 180;
+const nm = (a, b) => { const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+function eta() {
+  if (divert && divert.airport) { ['eta', 'etaH', 'etaLocal', 'dist'].forEach(k => $(k).textContent = k === 'dist' ? '--' : '--:--'); return; }
+  if (!plan || !pos) return;
+  const P = plan.points.map(p => [p.lat, p.lon]);
+  let i = 0, best = 1e9; P.forEach((p, k) => { const d = nm(pos, p); if (d < best) { best = d; i = k; } });
+  if (i < P.length - 1 && nm(pos, P[i + 1]) < nm(P[i], P[i + 1])) i++;
+  let rest = nm(pos, P[i]); for (let k = i; k < P.length - 1; k++) rest += nm(P[k], P[k + 1]);
+  const t = new Date(Date.now() + rest / Math.max(gs, 120) * 3600000), o = { hour: '2-digit', minute: '2-digit' };
+  $('eta').textContent = $('etaH').textContent = t.toLocaleTimeString('fr-FR', { ...o, timeZone: 'UTC' });
+  $('etaLocal').textContent = t.toLocaleTimeString('fr-FR', o); $('dist').textContent = Math.round(rest) + ' nm';
+}
+
+// ---------- Déroutement (saisi par le pilote) ----------
+function renderDivert() {
+  const d = divert && divert.airport, o = plan ? plan.origin : '—';
+  $('divert').style.display = d ? 'flex' : 'none';
+  $('dvAp').textContent = d ? divert.airport : ''; $('dvInfo').textContent = d ? (divert.info || '') : '';
+  $('route').textContent = $('routeH').textContent = d ? `${o} → ${divert.airport}` : (plan ? `${plan.origin} → ${plan.dest}` : '— → —');
+}
+db.ref('diversion').on('value', s => { divert = s.val(); renderDivert(); eta(); });
+
+// ---------- Vol (2 s) ----------
+let lastRx = 0;
+db.ref('flight').on('value', s => {
+  const f = s.val(); if (!f) return; lastRx = Date.now(); gs = f.gs_kt || 0;
+  $('alt').textContent = sp(f.alt_ft) + ' ft'; $('gs').textContent = n(f.gs_kt) + ' kt'; $('hdg').textContent = n(f.hdg) + '°';
+  $('temp').textContent = n(f.temp_c) + ' °C'; $('wind').textContent = `${n(f.wind_dir)}° / ${n(f.wind_kt)} kt`;
+  $('press').textContent = n(f.press_hpa) + ' hPa'; $('vis').textContent = f.vis_m == null ? '--' : (f.vis_m / 1000).toFixed(0) + ' km';
+  $('precip').textContent = { none: 'Aucune', rain: 'Pluie', snow: 'Neige' }[f.precip] || '--'; $('simutc').textContent = f.sim_utc;
+  if (f.lat != null) {
+    pos = [f.lat, f.lon]; if (!planeMk._map) planeMk.addTo(map);
+    planeMk.setLatLng(pos); lastHdg = f.hdg || 0; rotPlane();
+    const t = trail.getLatLngs(), l = t[t.length - 1]; if (!l || nm(pos, [l.lat, l.lng]) > 0.2) trail.addLatLng(pos);
+    if (first && !plan) { map.setView(pos, 7); first = false; } eta();
+  }
+});
+setInterval(() => {
+  const d = new Date(), o = { hour: '2-digit', minute: '2-digit' };
+  $('tLocal').textContent = d.toLocaleTimeString('fr-FR', o); $('tUtc').textContent = d.toLocaleTimeString('fr-FR', { ...o, timeZone: 'UTC' });
+  $('utc').textContent = d.toLocaleTimeString('fr-FR', { timeZone: 'UTC' }); $('real').textContent = d.toLocaleTimeString('fr-FR');
+  const on = Date.now() - lastRx < 10000; $('status').classList.toggle('live', on); $('status').lastChild.textContent = on ? 'Simulateur connecté' : 'Simulateur hors ligne';
+}, 1000);
+
+// ---------- Horizon artificiel ----------
+(function () {
+  let s = '', r = '';
+  for (const p of [-20, -15, -10, -5, 5, 10, 15, 20]) { const y = -p * 5, w = p % 10 ? 22 : 45; s += `<line x1="${-w}" x2="${w}" y1="${y}" y2="${y}"/>` + (p % 10 ? '' : `<text x="${-w - 6}" y="${y + 4}" text-anchor="end" stroke="none">${Math.abs(p)}</text><text x="${w + 6}" y="${y + 4}" stroke="none">${Math.abs(p)}</text>`); }
+  $('lad').innerHTML = s;
+  for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) r += `<line x1="0" x2="0" y1="-140" y2="${a % 30 ? -147 : -152}" transform="rotate(${a})"/>`;
+  $('roll').innerHTML = r;
+})();
+function pfd(v) {
+  const ias = v.ias || 0, alt = v.alt || 0, h = v.hdg || 0;
+  $('hor').setAttribute('transform', `rotate(${-(v.bank || 0)}) translate(0 ${(v.pitch || 0) * 5})`);
+  $('roll').setAttribute('transform', `rotate(${-(v.bank || 0)})`);
+  let s = ''; for (let k = Math.floor((ias - 80) / 10) * 10; k <= ias + 80; k += 10) { if (k < 0) continue; const y = -(k - ias) * 2; s += `<line x1="-126" x2="-120" y1="${y}" y2="${y}"/>` + (k % 20 ? '' : `<text x="-132" y="${y + 4}" text-anchor="end">${k}</text>`); } $('tIasG').innerHTML = s;
+  s = ''; for (let k = Math.floor((alt - 800) / 100) * 100; k <= alt + 800; k += 100) { const y = -(k - alt) * 0.2; s += `<line x1="120" x2="126" y1="${y}" y2="${y}"/>` + (k % 200 ? '' : `<text x="132" y="${y + 4}">${k}</text>`); } $('tAltG').innerHTML = s;
+  s = ''; for (let k = Math.floor((h - 50) / 10) * 10; k <= h + 50; k += 10) { const x = (k - h) * 4, a = ((k % 360) + 360) % 360, c = { 0: 'N', 90: 'E', 180: 'S', 270: 'O' }[a]; s += `<line x1="${x}" x2="${x}" y1="160" y2="${a % 30 ? 166 : 170}"/><text x="${x}" y="190" text-anchor="middle">${c || String(a / 10).padStart(2, '0')}</text>`; } $('tHdgG').innerHTML = s;
+  $('vIas').textContent = Math.round(ias); $('vAlt').textContent = sp(alt); $('vHdg').textContent = String(Math.round(h) % 360).padStart(3, '0') + '°';
+  $('vVs').textContent = 'V/S ' + sg(Math.round((v.vs || 0) / 10) * 10);
+  $('yk').style.left = 50 + (v.yoke_x || 0) * 50 + '%'; $('yk').style.top = 50 - (v.yoke_y || 0) * 50 + '%'; $('rd').style.left = 50 + (v.rudder || 0) * 50 + '%';
+}
+db.ref('live').on('value', s => { const v = s.val(); if (v) { lastRx = Date.now(); pfd(v); camFeed(v); } });
+
+// ---------- Moteurs + pilote automatique ----------
+db.ref('systems').on('value', s => {
+  const d = s.val(); if (!d) return;
+  nEng = (d.eng || []).length || nEng;
+  $('engs').innerHTML = (d.eng || []).map((e, i) => { const r = e.n1 ?? e.rpm_pct, c = x => Math.max(0, Math.min(100, x || 0));
+    return `<div class="eng"><div class="eh"><b>Moteur ${i + 1}</b><span><em class="sv">${n(r, 0)} % · </em>${e.on ? 'En marche' : 'Arrêté'}</span></div><div class="trk"><i style="width:${c(r)}%"></i><u style="left:${c(e.thr)}%"></u></div><div class="ev"><span>Régime <b>${n(r, 1)} %</b></span><span>Manette <b>${n(e.thr)} %</b></span></div></div>`; }).join('');
+  const a = d.ap || {}, m = [['A/P', a.master], ['F/D', a.fd], ['A/T', a.at], ['HDG', a.hdg], ['NAV', a.nav], ['ALT', a.alt], ['V/S', a.vs], ['SPD', a.spd], ['APPR', a.appr]];
+  $('chips').innerHTML = m.map(([t, o]) => `<span class="chip${o ? ' on' : ''}">${t}</span>`).join('');
+  $('sAlt').textContent = sp(a.sel_alt); $('sHdg').textContent = a.sel_hdg == null ? '--' : String(Math.round(a.sel_hdg) % 360).padStart(3, '0') + '°';
+  $('sSpd').textContent = n(a.sel_spd); $('sVs').textContent = a.sel_vs == null ? '--' : sg(a.sel_vs);
+});
+
+// ---------- Événements ----------
+let evFirst = true, evTs = 0;
+db.ref('events').on('value', s => {
+  const e = s.val(); if (!e || !e.last) return;
+  $('evt').textContent = e.last.text; $('evtt').textContent = e.last.utc + ' UTC';
+  $('evlist').innerHTML = (e.recent || []).map(r => `<li><time>${r.utc}</time><span>${r.text}</span></li>`).join('');
+  if (!evFirst && e.last.ts !== evTs) { $('evt').classList.add('new'); setTimeout(() => $('evt').classList.remove('new'), 5000); }
+  $('camEv').innerHTML = (e.recent || []).slice(0, 3).map(r => `<div><time>${r.utc}</time>${r.text}</div>`).join('');
+  evFirst = false; evTs = e.last.ts;
+});
+
+// ---------- Signs + carillon ----------
+let prev = null;
+db.ref('switches').on('value', s => {
+  const v = s.val(); if (!v) return;
+  $('sb').classList.toggle('on', !!v.seatbelt); $('ns').classList.toggle('on', !!v.no_smoking);
+  if (prev && started && (prev.seatbelt !== !!v.seatbelt || prev.no_smoking !== !!v.no_smoking)) { $('chime').currentTime = 0; $('chime').play(); }
+  prev = { seatbelt: !!v.seatbelt, no_smoking: !!v.no_smoking };
+});
+
+
+// ---------- Caméra Cesium : vue cockpit synchronisée avec le simulateur ----------
+const CESIUM_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJlZTE4MDQyMy0yMjk1LTRlYzQtODNkZi1hODRmYTNlODFiYzkiLCJpZCI6Mzg2NjY4LCJpYXQiOjE3NzE0MDUwODl9.0JLWvgIh9JVd7gtVwcVZuUW6h4uSp2VPXDm_hldiAP0";
+const FT = 0.3048, KT = 0.514444, DEG = Math.PI / 180;
+const PS = +(QS.get('pitch') || 1), RS = +(QS.get('roll') || 1);   // ?pitch=-1 / ?roll=-1 si un sens est inversé
+let viewer = null, terrainProv = null, pendingScenes = null, lastLive = null, msgT = null;
+const CAM = { s: null, r: null, off: 0, th: null, last: 0 };
+const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
+function camMsg(t) { const m = $('camMsg'); m.textContent = t; m.style.display = 'block'; clearTimeout(msgT); msgT = setTimeout(() => m.style.display = 'none', 9000); }
+function setCamRate(on) { if (viewer) viewer.targetFrameRate = on ? undefined : 2; }
+
+function camFeed(v) {
+  lastLive = v; if (v.lat == null || v.lon == null) return;
+  CAM.s = { lat: v.lat, lon: v.lon, alt: (v.alt_msl ?? v.alt ?? 0) * FT, agl: v.agl == null ? null : v.agl * FT, gs: (v.gs || 0) * KT,
+    hdg: v.hdg_true ?? v.hdg ?? 0, pitch: v.pitch || 0, bank: v.bank || 0, vs: (v.vs || 0) * FT / 60, t: performance.now() };
+  if (camShown) $('camInfo').textContent = `ALT ${sp(v.alt)} ft · G/S ${n(v.gs)} kt · CAP ${String(Math.round(v.hdg || 0) % 360).padStart(3, '0')}°`;
+}
+
+// Chaque image : position estimée à partir de la vitesse sol et du cap, puis lissée → aucun saut entre deux mesures
+function camUpdate() {
+  const s = CAM.s; if (!s || !viewer) return;
+  const now = performance.now(), dt = Math.min((now - CAM.last) / 1000, 0.25); CAM.last = now;
+  const TAU = 0.3, age = Math.min((now - s.t) / 1000, 1.5) + TAU, hr = s.hdg * DEG, d = s.gs * age;
+  const tLat = s.lat + d * Math.cos(hr) / 111320, tLon = s.lon + d * Math.sin(hr) / (111320 * Math.cos(s.lat * DEG));
+  const alt = s.alt + s.vs * age, agl = s.agl == null ? null : s.agl + s.vs * age;
+  const r = CAM.r || (CAM.r = { lat: tLat, lon: tLon, hdg: s.hdg, pitch: s.pitch, bank: s.bank, h: null });
+  const k = 1 - Math.exp(-dt / TAU), ka = 1 - Math.exp(-dt / 0.2);
+  r.lat += (tLat - r.lat) * k; r.lon += (tLon - r.lon) * k;
+  r.hdg += angDiff(s.hdg, r.hdg) * ka; r.pitch += (s.pitch - r.pitch) * ka; r.bank += (s.bank - r.bank) * ka;
+  // Hauteur : près du sol = relief Cesium + hauteur sol du simulateur ; en altitude = altitude MSL corrigée de l'écart appris
+  const th = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(r.lon, r.lat)); if (th !== undefined) CAM.th = th;
+  let h = alt + CAM.off;
+  if (CAM.th != null && agl != null && agl < 1829) {
+    const hA = CAM.th + agl, w = Math.max(0, (agl - 914) / 915);
+    CAM.off += ((hA - alt) - CAM.off) * Math.min(1, dt * 0.5) * (1 - w);
+    h = hA * (1 - w) + (alt + CAM.off) * w;
+  }
+  if (CAM.th != null) h = Math.max(h, CAM.th + 1.5);
+  r.h = r.h == null ? h : r.h + (h - r.h) * (1 - Math.exp(-dt / 0.25));
+  viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(r.lon, r.lat, r.h),
+    orientation: { heading: (((r.hdg % 360) + 360) % 360) * DEG, pitch: PS * r.pitch * DEG, roll: RS * r.bank * DEG } });
+}
+
+async function initCesium() {
+  if (typeof Cesium === 'undefined') return camMsg('Cesium n’a pas pu être chargé (connexion internet ?).');
+  try {
+    Cesium.Ion.defaultAccessToken = CESIUM_TOKEN;
+    terrainProv = await Cesium.createWorldTerrainAsync({ requestVertexNormals: true, requestWaterMask: true });
+    viewer = new Cesium.Viewer('cesium', { terrainProvider: terrainProv, baseLayer: Cesium.ImageryLayer.fromWorldImagery(), baseLayerPicker: false,
+      animation: false, timeline: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+      fullscreenButton: false, infoBox: false, selectionIndicator: false, vrButton: false, creditContainer: $('cesCredit') });
+    const sc = viewer.scene;
+    sc.screenSpaceCameraController.enableInputs = false;
+    sc.globe.depthTestAgainstTerrain = true; sc.globe.enableLighting = true; sc.globe.showGroundAtmosphere = true;
+    sc.skyAtmosphere.show = true; sc.fog.enabled = true; sc.postProcessStages.fxaa.enabled = true;
+    viewer.camera.frustum.fov = 85 * DEG;
+    viewer.clock.clockStep = Cesium.ClockStep.SYSTEM_CLOCK; viewer.clock.shouldAnimate = true;   // heure réelle : soleil, ombres, nuit
+    sc.preRender.addEventListener(camUpdate);
+    Cesium.createOsmBuildingsAsync().then(t => sc.primitives.add(t)).catch(() => {});
+    setCamRate(camShown);
+    if (pendingScenes) syncScenes(pendingScenes);
+  } catch (e) { camMsg('Cesium : ' + (e.message || e)); }
+}
+
+// ---------- Scènes importées (glTF/GLB, 3D Tiles, actifs Cesium ion), partagées par tous les écrans ----------
+const SCN = {};
+function removeScene(id) { const r = SCN[id]; if (r && r.obj) viewer.scene.primitives.remove(r.obj); delete SCN[id]; }
+async function loadScene(id, d) {
+  const rec = SCN[id] = { sig: JSON.stringify(d), obj: null };
+  try {
+    let o;
+    if (d.kind === 'gltf') {
+      let h = d.alt;
+      if (h == null) { const r = await Cesium.sampleTerrainMostDetailed(terrainProv, [Cesium.Cartographic.fromDegrees(d.lon, d.lat)]); h = r[0].height || 0; }
+      const mm = Cesium.Transforms.headingPitchRollToFixedFrame(Cesium.Cartesian3.fromDegrees(d.lon, d.lat, h), new Cesium.HeadingPitchRoll((d.hdg || 0) * DEG, 0, 0));
+      o = await Cesium.Model.fromGltfAsync({ url: d.src, modelMatrix: mm, scale: d.scale || 1 });
+    } else if (d.kind === 'ion') o = await Cesium.Cesium3DTileset.fromIonAssetId(Number(d.src));
+    else o = await Cesium.Cesium3DTileset.fromUrl(d.src);
+    if (SCN[id] !== rec) return;
+    viewer.scene.primitives.add(o); rec.obj = o;
+  } catch (e) { camMsg('Scène « ' + d.name + ' » : ' + (e.message || e)); }
+}
+function syncScenes(data) {
+  if (!viewer) { pendingScenes = data || {}; return; }
+  data = data || {};
+  Object.keys(SCN).forEach(id => { if (!data[id] || SCN[id].sig !== JSON.stringify(data[id])) removeScene(id); });
+  Object.keys(data).forEach(id => { if (!SCN[id]) loadScene(id, data[id]); });
+}
+db.ref('scenes').on('value', s => syncScenes(s.val()));
+initCesium();
+
+// ---------- PA Announcement (WebRTC, signalisation via Firebase) ----------
+// Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
+// Plusieurs écrans cabine peuvent donc être ouverts en même temps, sans se marcher dessus.
+const ANN = {
+  brief_fr: { src: 'annonces/briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
+  brief_en: { src: 'annonces/briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
+  desc_fr: { src: 'annonces/descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
+  desc_en: { src: 'annonces/descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
+  div_fr: { src: 'annonces/diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
+  div_en: { src: 'annonces/diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
+};
+const ICE = { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  // relais public gratuit : sert uniquement quand la liaison directe est impossible (réseaux différents, pare-feu)
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
+] };
+const pa = db.ref('pa'), cabs = pa.child('cabins');
+const badge = t => { $('badge').textContent = t; $('badge').style.display = t ? 'block' : 'none'; };
+const clearNodes = ref => Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => ref.child(k).remove()));
+
+if (PILOT) {
+  $('pabox').style.display = 'flex';
+  const b = $('pa');
+  const setBtn = (c, t) => { b.className = 'cta ' + c; b.textContent = t; };
+  const diag = t => { $('padiag').textContent = t; if (t) console.log('[PA]', t); };
+  let nCab = 0, ses = null;
+  const peers = {};
+  const idle = () => diag(nCab ? `Cabines prêtes : ${nCab}` : 'Aucune cabine prête — ouvrez l’écran cabine et touchez « Démarrer »');
+  cabs.on('value', s => { nCab = s.numChildren(); if (!ses) idle(); });
+
+  const openMic = () => { if (!ses || ses.open) return; ses.open = true; ses.track.enabled = true; setBtn('live', 'En direct — Terminer'); };
+  const status = () => {
+    const st = Object.values(peers).map(p => p.pc.connectionState), ok = st.filter(x => x === 'connected').length;
+    diag(`Liaison audio : ${ok}/${st.length} cabine(s)` + (st.includes('failed') ? ' — échec réseau (pare-feu / réseaux différents ?)' : ''));
+  };
+  const checkDone = () => {
+    const ps = Object.values(peers), d = ps.filter(p => p.done).length;
+    if (!d || !ses) return;
+    if (d === ps.length) openMic(); else if (!ses.t2) ses.t2 = setTimeout(openMic, 6000);  // une cabine en retard n'empêche pas l'annonce
+  };
+
+  async function link(cid) {
+    const tok = ses; if (!tok || !tok.track || peers[cid]) return;
+    const ref = cabs.child(cid), pc = new RTCPeerConnection(ICE), p = peers[cid] = { pc, ref, done: false };
+    pc.addTrack(tok.track, tok.mic);
+    pc.onicecandidate = e => e.candidate && ref.child('pilotIce').push(e.candidate.toJSON());
+    pc.onconnectionstatechange = status;
+    ref.child('answer').on('value', async s => {
+      const a = s.val(); if (!a || pc.remoteDescription || pc.signalingState === 'closed') return;
+      await pc.setRemoteDescription(a).catch(e => diag('Réponse cabine invalide : ' + e.message));
+      ref.child('cabinIce').on('child_added', c => pc.addIceCandidate(c.val()).catch(() => {}));
+    });
+    ref.child('chimeDone').on('value', s => { if (s.val()) { p.done = true; checkDone(); } });
+    await clearNodes(ref);
+    if (ses !== tok) return;
+    await pc.setLocalDescription(await pc.createOffer());
+    await ref.child('offer').set({ type: pc.localDescription.type, sdp: pc.localDescription.sdp, ts: Date.now() });
+  }
+
+  async function startPA() {
+    if (ses) return;
+    const tok = ses = { open: false, track: null, mic: null, t2: null, t1: null };
+    let m;
+    try { m = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { if (ses === tok) ses = null; setBtn('', 'PA Announcement'); return diag('Micro indisponible (' + (e.name || 'erreur') + ') — ouvrez cette page via localhost et autorisez le micro'); }
+    if (ses !== tok) { m.getTracks().forEach(t => t.stop()); return; }   // annulé pendant la demande d'autorisation
+    tok.mic = m; tok.track = m.getAudioTracks()[0]; tok.track.enabled = false;
+    setBtn('wait', 'Carillon en cours…');
+    if (!nCab) diag('Aucune cabine prête — ouvrez l’écran cabine et touchez « Démarrer »');
+    try {
+      pa.child('play').set({ stop: true, ts: Date.now() });   // coupe une annonce enregistrée en cours
+      await Promise.all(['offer', 'answer', 'pilotIce', 'cabinIce', 'chimeDone'].map(k => pa.child(k).remove()));  // anciens nœuds (ancienne version)
+      cabs.on('child_added', c => link(c.key).catch(e => diag('Erreur liaison : ' + (e.code || e.message))));
+      tok.t1 = setTimeout(() => { if (ses === tok && !tok.open && !Object.values(peers).some(p => p.done)) diag('Aucune cabine n’a répondu — l’écran cabine est-il ouvert et démarré ?'); }, 12000);
+    } catch (e) { diag('Firebase refuse l’écriture (' + (e.code || e.message) + ') — vérifiez les règles de la base'); stopPA(); }
+  }
+
+  function stopPA() {
+    const tok = ses; ses = null;
+    cabs.off('child_added');
+    for (const [cid, p] of Object.entries(peers)) {
+      ['answer', 'cabinIce', 'chimeDone'].forEach(k => p.ref.child(k).off());
+      p.pc.close(); clearNodes(p.ref).catch(() => {}); delete peers[cid];
+    }
+    if (tok) { clearTimeout(tok.t1); clearTimeout(tok.t2); tok.mic && tok.mic.getTracks().forEach(t => t.stop()); }
+    setBtn('', 'PA Announcement'); idle();
+  }
+
+  b.onclick = () => pa.child('cmd').set({ active: !ses, ts: Date.now() }).catch(e => diag('Firebase refuse l’écriture (' + (e.code || e.message) + ')'));
+  let firstCmd = true;  // ignore l'ancien état au chargement
+  pa.child('cmd').on('value', s => {
+    if (firstCmd) { firstCmd = false; return; }
+    const c = s.val(); c && c.active ? startPA() : stopPA();
+  });
+} else {
+  const cid = Math.random().toString(36).slice(2, 10), me = cabs.child(cid);
+  let pc = null, chimeT = null;
+  const join = () => { me.onDisconnect().remove(); me.set({ ts: Date.now() }); };
+  onStart = join;
+  db.ref('.info/connected').on('value', s => { if (s.val() && started) join(); });   // reconnexion réseau : on se ré-annonce
+  function closePC() { badge(''); if (pc) { pc.close(); pc = null; } me.child('pilotIce').off(); }
+
+  me.child('offer').on('value', async s => {
+    const o = s.val(); closePC();
+    if (!o || !started) return;
+    stopAnn();   // une annonce micro coupe l'annonce enregistrée
+    const t = $('tritone'); t.pause(); t.currentTime = 0;
+    let fin = false;
+    const done = () => { if (fin) return; fin = true; clearTimeout(chimeT); me.child('chimeDone').set(true); };
+    t.onended = done; t.play().catch(done);
+    clearTimeout(chimeT); chimeT = setTimeout(done, ((isFinite(t.duration) && t.duration) || 4) * 1000 + 1200);
+    const conn = pc = new RTCPeerConnection(ICE);
+    conn.onconnectionstatechange = () => {
+      if (pc !== conn) return;
+      if (conn.connectionState === 'connected') badge('Annonce en cours');
+      else if (conn.connectionState === 'failed') badge('Liaison audio impossible');
+    };
+    conn.ontrack = e => {
+      const v = $('voice'); v.srcObject = e.streams[0];
+      v.play().catch(() => { badge('Touchez l’écran pour activer le son'); document.addEventListener('click', () => { v.play(); badge('Annonce en cours'); }, { once: true }); });
+    };
+    conn.onicecandidate = e => e.candidate && me.child('cabinIce').push(e.candidate.toJSON());
+    try {
+      await conn.setRemoteDescription(o); if (pc !== conn) return;
+      me.child('pilotIce').off(); me.child('pilotIce').on('child_added', c => pc === conn && conn.addIceCandidate(c.val()).catch(() => {}));
+      const a = await conn.createAnswer(); await conn.setLocalDescription(a); if (pc !== conn) return;
+      await me.child('answer').set({ type: a.type, sdp: a.sdp });
+    } catch (e) { console.error('[PA cabine]', e); badge('Erreur PA : ' + (e.message || e)); }
+  });
+}
+
+
+// ---------- Annonces enregistrées : lecture sur les écrans cabine ----------
+let annTok = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function fade(a, to, ms) {
+  clearInterval(a._k);
+  return new Promise(res => {
+    const from = a.volume, t0 = performance.now();
+    a._k = setInterval(() => { const p = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * p)); if (p >= 1) { clearInterval(a._k); res(); } }, 50);
+  });
+}
+function stopAnn() { annTok++; ['ann', 'music', 'tritone'].forEach(i => { const a = $(i); clearInterval(a._k); a.pause(); }); }
+async function playAnn(id) {
+  const a = ANN[id]; if (!a) return;
+  stopAnn(); const tok = annTok, alive = () => tok === annTok, voice = $('ann'), music = $('music'), tri = $('tritone');
+  badge('Annonce en cours');
+  try {
+    await new Promise(res => { tri.onended = res; tri.currentTime = 0; tri.play().catch(res); setTimeout(res, 6000); });   // carillon
+    if (!alive()) return;
+    if (a.music) {                                                   // musique d'embarquement en fond du briefing
+      music.currentTime = 0; music.volume = 0; music.play().catch(() => {});
+      await fade(music, .35, 1500); await sleep(1500); if (!alive()) return;
+      fade(music, .12, 800);                                         // on baisse la musique sous la voix
+    }
+    voice.src = a.src; voice.volume = 1;
+    await new Promise(res => { voice.onended = res; voice.onerror = res; voice.play().catch(res); });
+    if (!alive()) return;
+    if (a.music) { await fade(music, .3, 800); await sleep(5000); if (!alive()) return; await fade(music, 0, 3000); music.pause(); }
+  } catch (e) { console.error('[annonce]', e); }
+  if (alive()) badge('');
+}
+if (!PILOT) {
+  let firstPlay = true;
+  pa.child('play').on('value', s => {
+    if (firstPlay) { firstPlay = false; return; }
+    const p = s.val(); if (!started || !p) return;
+    p.stop || !p.id ? stopAnn() : playAnn(p.id);
+  });
+}
+
+// ---------- Outils du pilote : annonces, déroutement, pannes ----------
+if (PILOT) {
+  const sheet = $('sheet'), shB = $('shB');
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const msgEl = el('p', 'shm');
+  const msg = t => { msgEl.textContent = t; };
+  const show = (title, node, kind) => { $('shT').textContent = title; sheet.dataset.kind = kind; shB.replaceChildren(node, msgEl); sheet.style.display = 'flex'; };
+  $('shX').onclick = () => { sheet.style.display = 'none'; sheet.dataset.kind = ''; };
+  sheet.onclick = e => { if (e.target === sheet) $('shX').onclick(); };
+
+  $('bAnn').onclick = () => {
+    const w = el('div');
+    [['Briefing de sécurité (avec musique d’embarquement)', ['brief_fr', 'brief_en']], ['Descente d’urgence', ['desc_fr', 'desc_en']], ['Déroutement', ['div_fr', 'div_en']]].forEach(([t, ids]) => {
+      w.append(el('h3', '', t)); const g = el('div', 'gr');
+      ids.forEach(id => { const b = el('button', 'gb', ANN[id].lang); b.onclick = () => pa.child('play').set({ id, ts: Date.now() }).then(() => msg('Lancée : ' + ANN[id].label)).catch(e => msg('Firebase : ' + (e.code || e.message))); g.append(b); });
+      w.append(g);
+    });
+    const st = el('button', 'gb stop', '■ Arrêter l’annonce en cours');
+    st.onclick = () => pa.child('play').set({ stop: true, ts: Date.now() }).then(() => msg('Annonce arrêtée.'));
+    w.append(st); msg(''); show('Annonces', w, 'ann');
+  };
+
+  $('bDiv').onclick = () => {
+    const w = el('div'), ap = el('input'), inf = el('textarea');
+    ap.placeholder = 'Aéroport de déroutement (ex. LFLL — Lyon Saint-Exupéry)'; ap.maxLength = 60;
+    inf.placeholder = 'Informations supplémentaires (motif, heure d’arrivée estimée, correspondances…)'; inf.maxLength = 200; inf.rows = 3;
+    if (divert) { ap.value = divert.airport || ''; inf.value = divert.info || ''; }
+    const acts = el('div', 'acts'), ok = el('button', 'gb ok', 'Valider le déroutement'), no = el('button', 'gb', 'Annuler le déroutement');
+    ok.onclick = () => { const a = ap.value.trim(); if (!a) return msg('Entrez le nom de l’aéroport.'); db.ref('diversion').set({ airport: a, info: inf.value.trim(), ts: Date.now() }).then(() => msg('Déroutement affiché en haut des écrans cabine.')).catch(e => msg('Firebase : ' + (e.code || e.message))); };
+    no.onclick = () => db.ref('diversion').remove().then(() => { ap.value = inf.value = ''; msg('Déroutement annulé.'); });
+    acts.append(ok, no); w.append(ap, inf, acts); msg(''); show('Déroutement', w, 'div');
+  };
+
+  // Pannes : les clés correspondent à flight_bridge.py (événements SimConnect)
+  let fstate = {};
+  const GROUPS = () => [
+    ['Moteurs', [...Array(nEng)].map((_, i) => ['eng' + (i + 1), 'Panne moteur ' + (i + 1)])],
+    ['Incendies', [...Array(nEng)].map((_, i) => ['fire' + (i + 1), '🔥 Incendie moteur ' + (i + 1)])],
+    ['Systèmes', [['elec', 'Panne électrique'], ['hyd', 'Panne hydraulique'], ['vac', 'Panne de vide (gyros)'], ['alt1', 'Alternateur 1'], ['alt2', 'Alternateur 2']]],
+    ['Freins', [['brake', 'Freins (tous)'], ['brakeL', 'Frein gauche'], ['brakeR', 'Frein droit']]],
+    ['Capteurs', [['pitot', 'Pitot bouché'], ['static', 'Prise statique bouchée']]]
+  ];
+  const sendFail = key => db.ref('ctl/failure').set({ key, ts: Date.now() }).then(() => msg('Commande envoyée…')).catch(e => msg('Firebase : ' + (e.code || e.message)));
+  function renderFail() {
+    const w = el('div');
+    w.append(el('h3', '', 'Paramètres · icône de l’avion sur la carte')); const gi = el('div', 'gr');
+    [['default', 'Avion standard'], ['concorde', 'Concorde']].forEach(([k, l]) => {
+      const b = el('button', 'gb' + (planeKind === k ? ' ok' : ''), l);
+      b.onclick = () => db.ref('settings/planeIcon').set(k).then(() => msg('Icône : ' + l)).catch(e => msg('Firebase : ' + (e.code || e.message)));
+      gi.append(b);
+    });
+    w.append(gi);
+    GROUPS().forEach(([t, items]) => {
+      w.append(el('h3', '', t)); const g = el('div', 'gr');
+      items.forEach(([k, l]) => { const b = el('button', 'gb' + (fstate[k] ? ' on' : ''), l + (fstate[k] ? ' — active' : '')); b.onclick = () => sendFail(k); g.append(b); });
+      w.append(g);
+    });
+    const r = el('button', 'gb stop', '✔ Tout réparer'); r.onclick = () => sendFail('__reset__'); w.append(r);
+    w.append(el('p', 'shm', 'Chaque bouton bascule la panne (activer / réparer). Flight Bridge doit tourner sur le PC du simulateur.'));
+    show('Paramètres et pannes', w, 'fail');
+  }
+  $('bGear').onclick = () => { msg(''); renderFail(); };
+  db.ref('failures').on('value', s => { fstate = s.val() || {}; if (sheet.dataset.kind === 'fail' && sheet.style.display === 'flex') { const m = msgEl.textContent; renderFail(); msg(m); } });
+  db.ref('settings/planeIcon').on('value', () => { if (sheet.dataset.kind === 'fail' && sheet.style.display === 'flex') { const m = msgEl.textContent; renderFail(); msg(m); } });
+  let firstRes = true;
+  db.ref('ctl/result').on('value', s => { if (firstRes) { firstRes = false; return; } const r = s.val(); if (r) msg((r.ok ? '✓ ' : '✗ ') + r.msg); });
+
+  // ----- Mode caméra + scènes 3D -----
+  const camBtn = $('bCam');
+  const syncCamBtn = () => { camBtn.textContent = viewMode === 'camera' ? '▦ Mode normal' : '📷 Mode caméra'; };
+  camBtn.onclick = () => db.ref('view').set({ mode: viewMode === 'camera' ? 'normal' : 'camera', ts: Date.now(), by: 'manual' });
+  viewHooks.push(syncCamBtn); syncCamBtn();
+  let scn = {};
+  const KIND = { gltf: 'glTF / GLB', tiles: '3D Tiles', ion: 'Cesium ion' };
+  function renderScn() {
+    const w = el('div'); w.append(el('h3', '', 'Scènes importées'));
+    const ids = Object.keys(scn);
+    if (!ids.length) w.append(el('p', 'shm', 'Aucune scène pour le moment.'));
+    ids.forEach(id => {
+      const r = el('div', 'acts'), b = el('button', 'gb', scn[id].name + ' · ' + KIND[scn[id].kind]), d = el('button', 'gb stop', 'Supprimer');
+      d.style.cssText = 'margin-top:0;width:auto'; d.onclick = () => db.ref('scenes/' + id).remove(); r.append(b, d); w.append(r);
+    });
+    w.append(el('h3', '', 'Ajouter une scène'));
+    const nm = el('input'), kind = el('select'), src = el('input'), f = {};
+    nm.placeholder = 'Nom (ex. LFPG iniBuilds)'; nm.maxLength = 50;
+    [['gltf', 'Modèle glTF / GLB (fichier du dossier scenes/ ou URL)'], ['tiles', '3D Tiles (URL de tileset.json)'], ['ion', 'Actif Cesium ion (ID)']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; kind.append(o); });
+    src.placeholder = 'scenes/lfpg.glb   ·   https://…/tileset.json   ·   ID ion (ex. 96188)';
+    [['lat', 'Latitude (glTF)'], ['lon', 'Longitude (glTF)'], ['alt', 'Altitude en m — vide = posé au sol'], ['hdg', 'Cap du modèle en °'], ['scale', 'Échelle (1 par défaut)']].forEach(([k, p]) => { const i = el('input'); i.placeholder = p; i.inputMode = 'decimal'; f[k] = i; });
+    const here = el('button', 'gb', 'Utiliser la position de l’avion'), add = el('button', 'gb ok', 'Ajouter la scène'), acts = el('div', 'acts');
+    here.onclick = () => { if (!lastLive || lastLive.lat == null) return msg('Pas encore de position.'); f.lat.value = lastLive.lat.toFixed(6); f.lon.value = lastLive.lon.toFixed(6); f.hdg.value = Math.round(lastLive.hdg_true || 0); msg('Position et cap de l’avion copiés.'); };
+    add.onclick = () => {
+      const nv = k => f[k].value.trim() === '' ? null : Number(f[k].value.replace(',', '.')), s0 = src.value.trim(), kd = kind.value;
+      if (!nm.value.trim() || !s0) return msg('Nom et source obligatoires.');
+      if (kd === 'gltf' && (nv('lat') == null || nv('lon') == null || isNaN(nv('lat')) || isNaN(nv('lon')))) return msg('Un modèle glTF demande une latitude et une longitude.');
+      if (kd === 'ion' && isNaN(Number(s0))) return msg('L’ID Cesium ion doit être un nombre.');
+      const d = { name: nm.value.trim(), kind: kd, src: s0, ts: Date.now() };
+      ['lat', 'lon', 'alt', 'hdg', 'scale'].forEach(k => { const v = nv(k); if (v != null && !isNaN(v)) d[k] = v; });
+      db.ref('scenes').push(d).then(() => msg('Scène ajoutée : elle se charge sur les écrans cabine.')).catch(e => msg('Firebase : ' + (e.code || e.message)));
+    };
+    acts.append(here, add); w.append(nm, kind, src, f.lat, f.lon, f.alt, f.hdg, f.scale, acts);
+    w.append(el('p', 'shm', 'Les fichiers locaux se placent dans le dossier scenes/ à côté de index.html.'));
+    show('Scènes 3D', w, 'scn');
+  }
+  $('bScn').onclick = () => { msg(''); renderScn(); };
+  db.ref('scenes').on('value', s => { scn = s.val() || {}; if (sheet.dataset.kind === 'scn' && sheet.style.display === 'flex') { const m = msgEl.textContent; renderScn(); msg(m); } });
+}
+
+// ---------- Écran d'atterrissage (rapport publié par flight_bridge.py) ----------
+let landTimer = null, firstLand = true, lastLand = null;
+const hideLand = () => { clearTimeout(landTimer); $('land').style.display = 'none'; };
+$('lx').onclick = hideLand; $('land').onclick = e => { if (e.target === $('land')) hideLand(); };
+function showLand(r) {
+  const dur = r.dur_min >= 60 ? `${Math.floor(r.dur_min / 60)} h ${String(r.dur_min % 60).padStart(2, '0')}` : `${r.dur_min} min`;
+  const nf = n => Number(n).toLocaleString('fr-FR');
+  const stats = [
+    ['Durée de vol', dur], ['Distance', r.dist_nm != null && nf(r.dist_nm) + ' nm'], ['Altitude max', r.maxalt != null && nf(r.maxalt) + ' ft'],
+    ['Vitesse à l’impact', r.ias != null && r.ias + ' kt'], ['Vitesse sol', r.gs != null && r.gs + ' kt'],
+    ['Facteur de charge', r.g != null && r.g.toFixed(2) + ' G'], ['Assiette', r.pitch != null && (r.pitch > 0 ? '+' : '') + r.pitch + '°'],
+    ['Inclinaison', r.bank != null && r.bank + '°'], ['Carburant consommé', r.fuel_kg != null && nf(r.fuel_kg) + ' kg'],
+    ['Décollage / atterrissage (UTC)', r.t_off && r.t_land && `${r.t_off} / ${r.t_land}`]
+  ].filter(x => x[1]);
+  $('land').dataset.g = r.score >= 80 ? 'good' : r.score >= 55 ? 'mid' : 'bad';
+  $('lL').textContent = r.letter; $('lLab').textContent = r.label; $('lSc').textContent = r.score + ' / 100';
+  $('lFpm').textContent = r.fpm; $('lRoute').textContent = $('routeH').textContent;
+  $('lStats').innerHTML = stats.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('lRem').innerHTML = (r.remarks || []).map(t => `<li>⚠ ${t}</li>`).join('');
+  $('land').style.display = 'flex';
+  clearTimeout(landTimer); landTimer = setTimeout(hideLand, 60000);
+}
+db.ref('landing').on('value', s => {
+  const r = s.val();
+  if (firstLand) { firstLand = false; lastLand = r && r.ts; return; }   // on ignore l'ancien rapport au chargement
+  if (!r || r.ts === lastLand) return;
+  lastLand = r.ts; showLand(r);
+});
+</script>
+</body>
+</html>
