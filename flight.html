@@ -515,6 +515,12 @@ function syncScenes(data) {
 }
 db.ref('scenes').on('value', s => syncScenes(s.val()));
 initCesium();
+// Resynchronisation / Téléportation de sécurité toutes les 5 secondes
+setInterval(() => {
+  if (!CAM.s || !viewer) return;
+  // On réinitialise la position lissée 'CAM.r' sur les dernières coordonnées exactes reçues du simulateur
+  CAM.r = null; 
+}, 5000);
 
 // ---------- PA Announcement (WebRTC, signalisation via Firebase) ----------
 // Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
