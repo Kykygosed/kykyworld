@@ -392,10 +392,21 @@ function setCamRate(on) { if (viewer) viewer.targetFrameRate = on ? undefined : 
 
 function camFeed(v) {
   lastLive = v; if (v.lat == null || v.lon == null) return;
+  const hdg = v.hdg_true ?? v.hdg ?? 0;
   CAM.s = { lat: v.lat, lon: v.lon, alt: (v.alt_msl ?? v.alt ?? 0) * FT, agl: v.agl == null ? null : v.agl * FT, gs: (v.gs || 0) * KT,
-    hdg: v.hdg_true ?? v.hdg ?? 0, pitch: v.pitch || 0, bank: v.bank || 0, vs: (v.vs || 0) * FT / 60, t: performance.now() };
+    hdg: hdg, pitch: v.pitch || 0, bank: v.bank || 0, vs: (v.vs || 0) * FT / 60, t: performance.now() };
   if (camShown) $('camInfo').textContent = `ALT ${sp(v.alt)} ft · G/S ${n(v.gs)} kt · CAP ${String(Math.round(v.hdg || 0) % 360).padStart(3, '0')}°`;
+
+  // Recharge si déplacement > 8 km OU si l'avion a fait demi-tour (> 110° de changement de cap)
+  const movedDist = Math.hypot((v.lat - lastAirportCheck.lat) * 111320, (v.lon - lastAirportCheck.lon) * 111320);
+  const turnedAround = Math.abs(angDiff(hdg, lastAirportCheck.hdg)) > 110;
+
+  if (typeof loadAirportLights === 'function' && (movedDist > 8000 || (movedDist < 5000 && turnedAround))) {
+    lastAirportCheck = { lat: v.lat, lon: v.lon, hdg: hdg };
+    loadAirportLights(v.lat, v.lon, hdg);
+  }
 }
+
 
 function camUpdate() {
   const s = CAM.s; if (!s || !viewer) return;
@@ -497,6 +508,138 @@ Cesium.Cesium3DTileset.fromIonAssetId(2275207)
     setCamRate(camShown);
     if (pendingScenes) syncScenes(pendingScenes);
   } catch (e) { camMsg('Cesium : ' + (e.message || e)); }
+}
+// Collection ultra-rapide pour afficher des milliers de lumières sans lag
+const airportLights = new Cesium.PointPrimitiveCollection();
+let lastAirportCheck = { lat: 0, lon: 0 };
+
+// Fonction pour ajouter une lumière individuelle
+function addLight(lon, lat, h, color, size = 5) {
+  airportLights.add({
+    position: Cesium.Cartesian3.fromDegrees(lon, lat, h + 0.4), // +0.4m au-dessus du bitume
+    color: color,
+    pixelSize: size,
+    scaleByDistance: new Cesium.NearFarScalar(100, 1.5, 8000, 0.3) // Rétrécit avec la distance
+  });
+}
+
+// Interpolation GPS entre deux points (t de 0 à 1)
+const lerpCoord = (p1, p2, t) => ({
+  lat: p1.lat + (p2.lat - p1.lat) * t,
+  lon: p1.lon + (p2.lon - p1.lon) * t
+});
+
+
+function addLight(lon, lat, h, color, size = 5) {
+  airportLights.add({
+    position: Cesium.Cartesian3.fromDegrees(lon, lat, h + 0.4),
+    color: color,
+    pixelSize: size,
+    scaleByDistance: new Cesium.NearFarScalar(100, 1.5, 8000, 0.3)
+  });
+}
+
+const lerpCoord = (p1, p2, t) => ({
+  lat: p1.lat + (p2.lat - p1.lat) * t,
+  lon: p1.lon + (p2.lon - p1.lon) * t
+});
+
+// Calcule le cap (en degrés 0-360) entre deux points GPS
+function getBearing(p1, p2) {
+  const lat1 = p1.lat * DEG, lat2 = p2.lat * DEG;
+  const dLon = (p2.lon - p1.lon) * DEG;
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) / DEG) + 360) % 360;
+}
+
+async function loadAirportLights(lat, lon, planeHdg = 0) {
+  if (!viewer) return;
+  if (!viewer.scene.primitives.contains(airportLights)) {
+    viewer.scene.primitives.add(airportLights);
+  }
+
+    const query = `[out:json][timeout:10];(way["aeroway"~"runway|taxiway"](around:5000,${lat},${lon}););out body;>;out skel qt;`;
+  try {
+    const res = await fetch("https://overpass-api.de" + encodeURIComponent(query));
+    const data = await res.json();
+    const nodes = {};
+    data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
+
+    airportLights.removeAll();
+
+    for (const el of data.elements) {
+      if (el.type !== "way" || !el.nodes || el.nodes.length < 2) continue;
+      const pts = el.nodes.map(id => nodes[id]).filter(Boolean);
+      const type = el.tags?.aeroway;
+
+      // 1. TAXIWAYS : Ligne centrale verte omnidirectionnelle
+      if (type === "taxiway") {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const dist = Cesium.Cartesian3.distance(
+            Cesium.Cartesian3.fromDegrees(pts[i].lon, pts[i].lat),
+            Cesium.Cartesian3.fromDegrees(pts[i+1].lon, pts[i+1].lat)
+          );
+          const steps = Math.max(1, Math.floor(dist / 15));
+          for (let s = 0; s <= steps; s++) {
+            const p = lerpCoord(pts[i], pts[i+1], s / steps);
+            const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(p.lon, p.lat)) || CAM.th || 0;
+            addLight(p.lon, p.lat, h, Cesium.Color.LIME, 4);
+          }
+        }
+      }
+
+      // 2. PISTES (RUNWAYS) : Directionnelles selon le cap de l'avion !
+      if (type === "runway") {
+        let pStart = pts[0], pEnd = pts[pts.length - 1];
+        const rwyHdg = getBearing(pStart, pEnd);
+
+        // Si l'avion est orienté dans le sens inverse de la piste OSM (> 90° d'écart), on inverse le seuil et la fin !
+        if (Math.abs(angDiff(planeHdg, rwyHdg)) > 90) {
+          [pStart, pEnd] = [pEnd, pStart];
+        }
+
+        const cStart = Cesium.Cartesian3.fromDegrees(pStart.lon, pStart.lat);
+        const cEnd = Cesium.Cartesian3.fromDegrees(pEnd.lon, pEnd.lat);
+        const length = Cesium.Cartesian3.distance(cStart, cEnd);
+        const halfWidth = (parseFloat(el.tags?.width) || 45) / 2;
+
+        const dLat = pEnd.lat - pStart.lat, dLon = pEnd.lon - pStart.lon;
+        const norm = Math.hypot(dLat * 111320, dLon * 111320 * Math.cos(pStart.lat * DEG));
+        const perpLat = (-dLon * Math.cos(pStart.lat * DEG) * 111320 / norm) * (halfWidth / 111320);
+        const perpLon = (dLat * 111320 / norm) * (halfWidth / (111320 * Math.cos(pStart.lat * DEG)));
+
+        const stepM = 30;
+        for (let d = 0; d <= length; d += stepM) {
+          const t = d / length;
+          const rem = length - d;
+          const center = lerpCoord(pStart, pEnd, t);
+          const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(center.lon, center.lat)) || CAM.th || 0;
+
+          // Axe central (Blanc -> Rouge/Blanc -> Rouge sur les 300 derniers mètres face à l'avion)
+          let cColor = Cesium.Color.WHITE;
+          if (rem <= 300) cColor = Cesium.Color.RED;
+          else if (rem <= 900) cColor = (Math.floor(d / stepM) % 2 === 0) ? Cesium.Color.RED : Cesium.Color.WHITE;
+          addLight(center.lon, center.lat, h, cColor, 5);
+
+          // Bords de piste (Blanc -> Jaune sur les 600 derniers mètres face à l'avion)
+          if (d % 60 === 0) {
+            const eColor = (rem <= 600) ? Cesium.Color.YELLOW : Cesium.Color.WHITE;
+            addLight(center.lon + perpLon, center.lat + perpLat, h, eColor, 6);
+            addLight(center.lon - perpLon, center.lat - perpLat, h, eColor, 6);
+          }
+        }
+
+        // Barre de seuil VERT devant l'avion, et barre de fin ROUGE au bout de la piste
+        const hS = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(pStart.lon, pStart.lat)) || CAM.th || 0;
+        const hE = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(pEnd.lon, pEnd.lat)) || CAM.th || 0;
+        for (let w = -1; w <= 1; w += 0.25) {
+          addLight(pStart.lon + perpLon * w, pStart.lat + perpLat * w, hS, Cesium.Color.LIME, 6);
+          addLight(pEnd.lon + perpLon * w, pEnd.lat + perpLat * w, hE, Cesium.Color.RED, 6);
+        }
+      }
+    }
+  } catch (e) { console.warn("Feux aéroport :", e); }
 }
 
 // ---------- Scènes importées (glTF/GLB, 3D Tiles, actifs Cesium ion), partagées par tous les écrans ----------
