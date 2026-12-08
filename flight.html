@@ -409,10 +409,11 @@ function camUpdate() {
   const estAgl = s.agl == null ? null : s.agl + s.vs * age;
 
   if (!CAM.r) {
-    CAM.r = { lat: estLat, lon: estLon, hdg: s.hdg, pitch: s.pitch, bank: s.bank, h: null, vHdg: 0, vPitch: 0, vBank: 0 };
+    CAM.r = { lat: estLat, lon: estLon, hdg: s.hdg, pitch: s.pitch, bank: s.bank, h: null };
   }
   const r = CAM.r;
 
+  // Position : avance continue + rattrapage rapide (pas d'élastique)
   const rHr = r.hdg * DEG;
   r.lat += (s.gs * dt * Math.cos(rHr)) / 111320;
   r.lon += (s.gs * dt * Math.sin(rHr)) / (111320 * Math.cos(r.lat * DEG));
@@ -425,30 +426,18 @@ function camUpdate() {
     r.lat = estLat;
     r.lon = estLon;
   } else {
-    const smoothPos = 1 - Math.exp(-dt / 0.15); // <-- Modifié (plus d'élastique)
+    const smoothPos = 1 - Math.exp(-dt / 0.25);
     r.lat += errLat * smoothPos;
     r.lon += errLon * smoothPos;
   }
 
-  const omega = 2 / 0.15; // <-- Modifié (assiette réactive et fluide)
-  const exp = Math.exp(-omega * dt);
+  // Angles (Cap, Pitch, Bank) : lissage simple étalé sur ~0.5s (ni saut brutal, ni élastique)
+  const smoothAng = 1 - Math.exp(-dt / 0.45);
+  r.hdg += angDiff(s.hdg, r.hdg) * smoothAng;
+  r.pitch += (s.pitch - r.pitch) * smoothAng;
+  r.bank += (s.bank - r.bank) * smoothAng;
 
-  const dHdg = angDiff(s.hdg, r.hdg);
-  const errHdg = -dHdg;
-  const tmpHdg = (r.vHdg + omega * errHdg) * dt;
-  r.vHdg = (r.vHdg - omega * tmpHdg) * exp;
-  r.hdg += -(errHdg + tmpHdg) * exp + dHdg;
-
-  const errPitch = r.pitch - s.pitch;
-  const tmpPitch = (r.vPitch + omega * errPitch) * dt;
-  r.vPitch = (r.vPitch - omega * tmpPitch) * exp;
-  r.pitch = s.pitch + (errPitch + tmpPitch) * exp;
-
-  const errBank = r.bank - s.bank;
-  const tmpBank = (r.vBank + omega * errBank) * dt;
-  r.vBank = (r.vBank - omega * tmpBank) * exp;
-  r.bank = s.bank + (errBank + tmpBank) * exp;
-
+  // Hauteur et anti-sol
   const carto = Cesium.Cartographic.fromDegrees(r.lon, r.lat);
   let th = viewer.scene.sampleHeight(carto);
   if (th === undefined || isNaN(th)) th = viewer.scene.globe.getHeight(carto);
@@ -468,7 +457,7 @@ function camUpdate() {
     r.h += s.vs * dt;
     const eh = hT - r.h;
     if (Math.abs(eh) > 100) r.h = hT;
-    else r.h += eh * (1 - Math.exp(-dt / 0.2));
+    else r.h += eh * (1 - Math.exp(-dt / 0.3));
   }
 
   if (CAM.th != null) r.h = Math.max(r.h, CAM.th + 2.5);
@@ -478,6 +467,7 @@ function camUpdate() {
     orientation: { heading: (((r.hdg % 360) + 360) % 360) * DEG, pitch: PS * r.pitch * DEG, roll: RS * r.bank * DEG }
   });
 }
+
 
 async function initCesium() {
   if (typeof Cesium === 'undefined') return camMsg('Cesium n’a pas pu être chargé (connexion internet ?).');
