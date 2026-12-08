@@ -437,7 +437,18 @@ async function initCesium() {
     viewer.camera.frustum.fov = 85 * DEG;
     viewer.clock.clockStep = Cesium.ClockStep.SYSTEM_CLOCK; viewer.clock.shouldAnimate = true;   // heure réelle : soleil, ombres, nuit
     sc.preRender.addEventListener(camUpdate);
+    // Remplace les cubes gris OSM par la photogrammétrie Google 3D Tiles
+Cesium.Cesium3DTileset.fromIonAssetId(2275207)
+  .then(t => {
+    sc.primitives.add(t);
+    // Cache le globe satellite plat sous les villes 3D pour éviter le scintillement (Z-fighting)
+    sc.globe.show = false; 
+  })
+  .catch(() => {
+    // Si le quota Google 3D est dépassé, on revient automatiquement aux bâtiments OSM
     Cesium.createOsmBuildingsAsync().then(t => sc.primitives.add(t)).catch(() => {});
+  });
+
     setCamRate(camShown);
     if (pendingScenes) syncScenes(pendingScenes);
   } catch (e) { camMsg('Cesium : ' + (e.message || e)); }
@@ -474,12 +485,12 @@ initCesium();
 // Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
 // Plusieurs écrans cabine peuvent donc être ouverts en même temps, sans se marcher dessus.
 const ANN = {
-  brief_fr: { src: 'annonces/briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
-  brief_en: { src: 'annonces/briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
-  desc_fr: { src: 'annonces/descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
-  desc_en: { src: 'annonces/descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
-  div_fr: { src: 'annonces/diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
-  div_en: { src: 'annonces/diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
+  brief_fr: { src: 'briefing_fr.m4a', music: true, lang: 'Français', label: 'Briefing de sécurité (FR)' },
+  brief_en: { src: 'briefing_en.m4a', music: true, lang: 'English', label: 'Safety briefing (EN)' },
+  desc_fr: { src: 'descente_fr.m4a', music: false, lang: 'Français', label: 'Descente d’urgence (FR)' },
+  desc_en: { src: 'descente_en.m4a', music: false, lang: 'English', label: 'Emergency descent (EN)' },
+  div_fr: { src: 'diversion_fr.m4a', music: false, lang: 'Français', label: 'Déroutement (FR)' },
+  div_en: { src: 'diversion_en.m4a', music: false, lang: 'English', label: 'Diversion (EN)' }
 };
 const ICE = { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
