@@ -509,158 +509,106 @@ Cesium.Cesium3DTileset.fromIonAssetId(2275207)
     if (pendingScenes) syncScenes(pendingScenes);
   } catch (e) { camMsg('Cesium : ' + (e.message || e)); }
 }
-// Collection ultra-rapide pour afficher des milliers de lumières sans lag
-const airportLights = new Cesium.PointPrimitiveCollection();
-let lastAirportCheck = { lat: 0, lon: 0 };
+// ---------- Feux d'aéroport : pistes + taxiways (données OpenStreetMap via Overpass) ----------
+// Remplace tout le bloc « Collection ultra-rapide… » → fin de loadAirportLights().
+const airportLights = typeof Cesium !== 'undefined' ? new Cesium.PointPrimitiveCollection() : null;
+const AP = { data: null, center: null, busy: false, builtHdg: null, retryAt: 0 };
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 
-// Fonction pour ajouter une lumière individuelle
-function addLight(lon, lat, h, color, size = 5) {
-  airportLights.add({
-    position: Cesium.Cartesian3.fromDegrees(lon, lat, h + 0.4), // +0.4m au-dessus du bitume
-    color: color,
-    pixelSize: size,
-    scaleByDistance: new Cesium.NearFarScalar(100, 1.5, 8000, 0.3) // Rétrécit avec la distance
-  });
-}
-
-// Interpolation GPS entre deux points (t de 0 à 1)
-const lerpCoord = (p1, p2, t) => ({
-  lat: p1.lat + (p2.lat - p1.lat) * t,
-  lon: p1.lon + (p2.lon - p1.lon) * t
-});
-
-
-// Ajoute une lumière au-dessus du bitume réel (Google 3D Tiles + terrain)
-function addLight(lon, lat, color, size = 7) {
-  const carto = Cesium.Cartographic.fromDegrees(lon, lat);
-  // 1. On mesure la hauteur réelle du sol 3D (Google 3D Tiles / scène importée)
-  let h = viewer.scene.sampleHeight(carto);
-  // 2. Si la tuile 3D n'est pas encore chargée à cet endroit, on prend le terrain mondial
-  if (h === undefined || isNaN(h)) h = viewer.scene.globe.getHeight(carto);
-  // 3. Dernier recours : la hauteur actuelle sous l'avion
-  if (h === undefined || isNaN(h)) h = CAM.th || 0;
-
-  airportLights.add({
-    position: Cesium.Cartesian3.fromDegrees(lon, lat, h + 1.2), // +1.2m pour ne jamais passer sous le bitume
-    color: color,
-    pixelSize: size,
-    outlineColor: color.withAlpha(0.35), // Effet de halo lumineux
-    outlineWidth: 3,
-    scaleByDistance: new Cesium.NearFarScalar(150, 1.8, 12000, 0.4),
-    disableDepthTestDistance: 1500 // Garantit que les feux proches restent visibles même sur un sol irrégulier
-  });
-}
-
-
-
-// Calcule le cap (en degrés 0-360) entre deux points GPS
+const lerpCoord = (p1, p2, t) => ({ lat: p1.lat + (p2.lat - p1.lat) * t, lon: p1.lon + (p2.lon - p1.lon) * t });
+const mDist = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * DEG));
 function getBearing(p1, p2) {
-  const lat1 = p1.lat * DEG, lat2 = p2.lat * DEG;
-  const dLon = (p2.lon - p1.lon) * DEG;
-  const y = Math.sin(dLon) * Math.cos(lat2);
-  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  const lat1 = p1.lat * DEG, lat2 = p2.lat * DEG, dLon = (p2.lon - p1.lon) * DEG;
+  const y = Math.sin(dLon) * Math.cos(lat2), x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
   return ((Math.atan2(y, x) / DEG) + 360) % 360;
 }
 
-async function loadAirportLights(lat, lon, planeHdg = 0) {
-  if (!viewer) return;
-  if (!viewer.scene.primitives.contains(airportLights)) {
-    viewer.scene.primitives.add(airportLights);
+// Requête Overpass avec 3 serveurs de secours (le serveur principal refuse souvent : 429 / 504) et délai maximum
+async function fetchOverpass(lat, lon) {
+  const q = `[out:json][timeout:20];(way["aeroway"="runway"](around:3500,${lat},${lon});way["aeroway"="taxiway"](around:3500,${lat},${lon}););out geom;`;
+  let last = 'aucune réponse';
+  for (const base of OVERPASS) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const res = await fetch(base + '?data=' + encodeURIComponent(q), { signal: ctl.signal });
+      if (!res.ok) { last = new URL(base).host + ' → ' + res.status; continue; }
+      return (await res.json()).elements || [];
+    } catch (e) { last = new URL(base).host + ' → ' + (e.name === 'AbortError' ? 'délai dépassé' : e.message); }
+    finally { clearTimeout(timer); }
   }
-
-  // Requête beaucoup plus légère et rapide pour le serveur Overpass (sans regex '~')
-    const query = `[out:json][timeout:10];(way["aeroway"="runway"](around:3500,${lat},${lon});way["aeroway"="taxiway"](around:3500,${lat},${lon}););(._;>;);out body;`;
-  const path = "/api/interpreter?data=";
-  const apiUrl = "https://overpass-api.de" + path + encodeURIComponent(query);
-
-  let data = null;
-  try {
-    const res = await fetch(apiUrl);
-    if (res.ok) data = await res.json();
-    else console.warn("Réponse Overpass :", res.status);
-  } catch (e) {
-    console.warn("Erreur fetch Overpass :", e);
-  }
-
-  if (!data || !data.elements) {
-    console.warn("Aucune donnée piste reçue d'Overpass.");
-    return;
-  }
-
-
-
-  const nodes = {};
-  data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
-
-  airportLights.removeAll();
-
-  for (const el of data.elements) {
-    if (el.type !== "way" || !el.nodes || el.nodes.length < 2) continue;
-    const pts = el.nodes.map(id => nodes[id]).filter(Boolean);
-    const type = el.tags?.aeroway;
-
-    // 1. TAXIWAYS : Ligne centrale verte
-    if (type === "taxiway") {
-      for (let i = 0; i < pts.length - 1; i++) {
-        const dist = Cesium.Cartesian3.distance(
-          Cesium.Cartesian3.fromDegrees(pts[i].lon, pts[i].lat),
-          Cesium.Cartesian3.fromDegrees(pts[i+1].lon, pts[i+1].lat)
-        );
-        const steps = Math.max(1, Math.floor(dist / 15));
-        for (let s = 0; s <= steps; s++) {
-          const p = lerpCoord(pts[i], pts[i+1], s / steps);
-          addLight(p.lon, p.lat, Cesium.Color.LIME, 5);
-        }
-      }
-    }
-
-    // 2. PISTES (RUNWAYS) : Directionnelles selon le cap de l'avion
-    if (type === "runway") {
-      let pStart = pts[0], pEnd = pts[pts.length - 1];
-      const rwyHdg = getBearing(pStart, pEnd);
-
-      if (Math.abs(angDiff(planeHdg, rwyHdg)) > 90) {
-        [pStart, pEnd] = [pEnd, pStart];
-      }
-
-      const cStart = Cesium.Cartesian3.fromDegrees(pStart.lon, pStart.lat);
-      const cEnd = Cesium.Cartesian3.fromDegrees(pEnd.lon, pEnd.lat);
-      const length = Cesium.Cartesian3.distance(cStart, cEnd);
-      const halfWidth = (parseFloat(el.tags?.width) || 45) / 2;
-
-      const dLat = pEnd.lat - pStart.lat, dLon = pEnd.lon - pStart.lon;
-      const norm = Math.hypot(dLat * 111320, dLon * 111320 * Math.cos(pStart.lat * DEG));
-      const perpLat = (-dLon * Math.cos(pStart.lat * DEG) * 111320 / norm) * (halfWidth / 111320);
-      const perpLon = (dLat * 111320 / norm) * (halfWidth / (111320 * Math.cos(pStart.lat * DEG)));
-
-      const stepM = 30;
-      for (let d = 0; d <= length; d += stepM) {
-        const t = d / length;
-        const rem = length - d;
-        const center = lerpCoord(pStart, pEnd, t);
-
-        let cColor = Cesium.Color.WHITE;
-        if (rem <= 300) cColor = Cesium.Color.RED;
-        else if (rem <= 900) cColor = (Math.floor(d / stepM) % 2 === 0) ? Cesium.Color.RED : Cesium.Color.WHITE;
-        addLight(center.lon, center.lat, cColor, 6);
-
-        if (d % 60 === 0) {
-          const eColor = (rem <= 600) ? Cesium.Color.YELLOW : Cesium.Color.WHITE;
-          addLight(center.lon + perpLon, center.lat + perpLat, eColor, 8);
-          addLight(center.lon - perpLon, center.lat - perpLat, eColor, 8);
-        }
-      }
-
-      for (let w = -1; w <= 1; w += 0.25) {
-        addLight(pStart.lon + perpLon * w, pStart.lat + perpLat * w, Cesium.Color.LIME, 8);
-        addLight(pEnd.lon + perpLon * w, pEnd.lat + perpLat * w, Cesium.Color.RED, 8);
-      }
-    }
-  }
-  console.log("Feux d'aéroport générés avec succès :", airportLights.length);
+  throw new Error(last);
 }
 
+// Calcule la position/couleur de chaque feu (sans toucher à Cesium) ; le sens de la piste dépend du cap de l'avion
+function lightsFor(els, planeHdg) {
+  const out = [];
+  for (const el of els) {
+    const g = el.geometry; if (!g || g.length < 2) continue;
+    const type = el.tags && el.tags.aeroway;
+    if (type === 'taxiway') {                                   // ligne centrale verte tous les ~15 m
+      for (let i = 0; i < g.length - 1; i++) {
+        const steps = Math.max(1, Math.floor(mDist(g[i], g[i + 1]) / 15));
+        for (let s = 0; s <= steps; s++) out.push({ ...lerpCoord(g[i], g[i + 1], s / steps), c: 'LIME', size: 5 });
+      }
+    } else if (type === 'runway') {
+      let a = g[0], b = g[g.length - 1];
+      if (Math.abs(angDiff(planeHdg, getBearing(a, b))) > 90) [a, b] = [b, a];
+      const length = mDist(a, b), half = (parseFloat(el.tags.width) || 45) / 2, k = Math.cos(a.lat * DEG);
+      const dLat = b.lat - a.lat, dLon = b.lon - a.lon, nrm = Math.hypot(dLat * 111320, dLon * 111320 * k) || 1;
+      const perpLat = (-dLon * k * 111320 / nrm) * (half / 111320), perpLon = (dLat * 111320 / nrm) * (half / (111320 * k));
+      const stepM = 30;
+      for (let d = 0; d <= length; d += stepM) {
+        const rem = length - d, c0 = lerpCoord(a, b, d / length);
+        out.push({ ...c0, c: rem <= 300 ? 'RED' : rem <= 900 ? (Math.floor(d / stepM) % 2 === 0 ? 'RED' : 'WHITE') : 'WHITE', size: 6 });
+        if (d % 60 === 0) {
+          const ec = rem <= 600 ? 'YELLOW' : 'WHITE';
+          out.push({ lat: c0.lat + perpLat, lon: c0.lon + perpLon, c: ec, size: 8 }, { lat: c0.lat - perpLat, lon: c0.lon - perpLon, c: ec, size: 8 });
+        }
+      }
+      for (let w = -1; w <= 1; w += 0.25) {                     // barres de seuil (vert) et de fin de piste (rouge)
+        out.push({ lat: a.lat + perpLat * w, lon: a.lon + perpLon * w, c: 'LIME', size: 8 }, { lat: b.lat + perpLat * w, lon: b.lon + perpLon * w, c: 'RED', size: 8 });
+      }
+    }
+  }
+  return out;
+}
 
+async function buildLights(hdg) {
+  const pts = lightsFor(AP.data, hdg), carto = pts.map(p => Cesium.Cartographic.fromDegrees(p.lon, p.lat));
+  let sampled = false;
+  try {   // hauteur du terrain : requêtes groupées et asynchrones (au lieu d'un sampleHeight bloquant par feu)
+    for (let i = 0; i < carto.length; i += 400) await Cesium.sampleTerrainMostDetailed(terrainProv, carto.slice(i, i + 400));
+    sampled = true;
+  } catch (e) { console.warn('[feux] hauteur du terrain indisponible :', e.message || e); }
+  const sc = viewer.scene;
+  if (!sc.primitives.contains(airportLights)) sc.primitives.add(airportLights);
+  airportLights.removeAll();
+  pts.forEach((p, i) => {
+    const c = Cesium.Color[p.c], base = sampled ? (carto[i].height || 0) : (CAM.th || 0);
+    airportLights.add({
+      position: Cesium.Cartesian3.fromDegrees(p.lon, p.lat, base + 1.5),   // +1,5 m : jamais sous le bitume
+      color: c, pixelSize: p.size, outlineColor: c.withAlpha(0.35), outlineWidth: 3,
+      scaleByDistance: new Cesium.NearFarScalar(150, 1.8, 12000, 0.4), disableDepthTestDistance: 3000
+    });
+  });
+  AP.builtHdg = hdg;
+  console.log('[feux] ' + airportLights.length + ' feux générés' + (sampled ? '' : ' (hauteur approximative)'));
+}
+
+// Appelée à chaque paquet « live » : ne fait rien tant que la caméra Cesium n'est pas prête, puis (re)charge si besoin
+async function ensureAirportLights(lat, lon, hdg) {
+  if (!viewer || !airportLights || lat == null || AP.busy) return;
+  AP.busy = true;
+  try {
+    const far = !AP.center || mDist({ lat, lon }, AP.center) > 2500;
+    if (far && Date.now() >= AP.retryAt) {
+      try { AP.data = await fetchOverpass(lat, lon); AP.center = { lat, lon }; AP.builtHdg = null; }
+      catch (e) { AP.retryAt = Date.now() + 20000; camMsg('Feux de piste : ' + e.message); }   // on réessaie dans 20 s
+    }
+    if (AP.data && (AP.builtHdg == null || Math.abs(angDiff(hdg, AP.builtHdg)) > 100)) await buildLights(hdg);
+  } catch (e) { console.warn('[feux]', e); }
+  AP.busy = false;
+}
 // ---------- Scènes importées (glTF/GLB, 3D Tiles, actifs Cesium ion), partagées par tous les écrans ----------
 const SCN = {};
 function removeScene(id) { const r = SCN[id]; if (r && r.obj) viewer.scene.primitives.remove(r.obj); delete SCN[id]; }
