@@ -417,9 +417,6 @@ function camUpdate() {
   }
   if (th !== undefined && !isNaN(th)) CAM.th = th;
 
-  // Si on est près du sol (AGL < 1500m) et que le terrain Cesium n'est pas encore chargé, on attend avant de fixer r.h
-  if (CAM.th == null && agl != null && agl < 1500) return;
-
   let hT = alt + CAM.off;
   if (CAM.th != null && agl != null && agl < 1829) {
     // Au sol ou à basse altitude : on colle strictement à (Hauteur terrain Cesium + Hauteur AGL du simu)
@@ -476,8 +473,6 @@ async function initCesium() {
 Cesium.Cesium3DTileset.fromIonAssetId(2275207)
   .then(t => {
     sc.primitives.add(t);
-    // Cache le globe satellite plat sous les villes 3D pour éviter le scintillement (Z-fighting)
-    sc.globe.show = false; 
   })
   .catch(() => {
     // Si le quota Google 3D est dépassé, on revient automatiquement aux bâtiments OSM
