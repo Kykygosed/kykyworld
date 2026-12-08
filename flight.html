@@ -568,28 +568,33 @@ async function loadAirportLights(lat, lon, planeHdg = 0) {
     viewer.scene.primitives.add(airportLights);
   }
 
-  const query = `[out:json][timeout:15];(way["aeroway"~"runway|taxiway"](around:5000,${lat},${lon}););out body;>;out skel qt;`;
-  
-  // Liste de serveurs Overpass publics (si le 1er est surchargé, il bascule automatiquement sur le 2e)
+  // Requête beaucoup plus légère et rapide pour le serveur Overpass (sans regex '~')
+  const query = `[out:json][timeout:10];(way["aeroway"="runway"](around:3500,${lat},${lon});way["aeroway"="taxiway"](around:3500,${lat},${lon}););(._;>;);out body;`;
+
+  const path = "/api/interpreter";
   const mirrors = [
-    "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass-api.de/api/interpreter"
+    "https://overpass-api.de" + path,
+    "https://overpass-api.de" + path,
+    "https://overpass-api.de" + path
   ];
 
   let data = null;
   for (const url of mirrors) {
     try {
-      const res = await fetch(url + "?data=" + encodeURIComponent(query));
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "data=" + encodeURIComponent(query)
+      });
       if (res.ok) {
         data = await res.json();
         if (data && data.elements && data.elements.length > 0) break;
+      } else {
+        console.warn("Statut Overpass :", res.status, url);
       }
-    } catch (e) { console.warn("Essai miroir Overpass échoué :", url); }
-  }
-
-  if (!data || !data.elements) {
-    console.warn("Aucune donnée piste reçue d'Overpass.");
-    return;
+    } catch (e) {
+      console.warn("Erreur réseau Overpass :", e.message, url);
+    }
   }
 
   const nodes = {};
