@@ -601,8 +601,6 @@ async function loadAirportLights(lat, lon, planeHdg = 0) {
     return;
   }
 
-  const nodes = {};
-  data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
 
   const nodes = {};
   data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
