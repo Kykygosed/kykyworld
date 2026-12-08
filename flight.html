@@ -596,6 +596,13 @@ async function loadAirportLights(lat, lon, planeHdg = 0) {
       console.warn("Erreur réseau Overpass :", e.message, url);
     }
   }
+  if (!data || !data.elements) {
+    console.warn("Aucune donnée piste reçue d'Overpass (blocage ou timeout).");
+    return;
+  }
+
+  const nodes = {};
+  data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
 
   const nodes = {};
   data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
