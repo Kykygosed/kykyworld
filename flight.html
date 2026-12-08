@@ -557,7 +557,11 @@ async function loadAirportLights(lat, lon, planeHdg = 0) {
 
     const query = `[out:json][timeout:10];(way["aeroway"~"runway|taxiway"](around:5000,${lat},${lon}););out body;>;out skel qt;`;
   try {
-    const res = await fetch("https://overpass-api.de" + encodeURIComponent(query));
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+  method: "POST",
+  body: "data=" + encodeURIComponent(query)
+});
+
     const data = await res.json();
     const nodes = {};
     data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
