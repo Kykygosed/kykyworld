@@ -556,16 +556,18 @@ async function loadAirportLights(lat, lon, planeHdg = 0) {
   }
 
     const query = `[out:json][timeout:10];(way["aeroway"~"runway|taxiway"](around:5000,${lat},${lon}););out body;>;out skel qt;`;
-  try {
+    try {
     const res = await fetch("https://overpass-api.de/api/interpreter", {
-  method: "POST",
-  body: "data=" + encodeURIComponent(query)
-});
-
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "data=" + encodeURIComponent(query)
+    });
+    if (!res.ok) throw new Error("Serveur Overpass occupé (" + res.status + ")");
     const data = await res.json();
+    if (!data || !data.elements) return;
+
     const nodes = {};
     data.elements.forEach(e => { if (e.type === "node") nodes[e.id] = { lat: e.lat, lon: e.lon }; });
-
     airportLights.removeAll();
 
     for (const el of data.elements) {
