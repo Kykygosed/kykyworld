@@ -398,13 +398,7 @@ function camFeed(v) {
   if (camShown) $('camInfo').textContent = `ALT ${sp(v.alt)} ft · G/S ${n(v.gs)} kt · CAP ${String(Math.round(v.hdg || 0) % 360).padStart(3, '0')}°`;
 
   // Recharge si déplacement > 8 km OU si l'avion a fait demi-tour (> 110° de changement de cap)
-  const movedDist = Math.hypot((v.lat - lastAirportCheck.lat) * 111320, (v.lon - lastAirportCheck.lon) * 111320);
-  const turnedAround = Math.abs(angDiff(hdg, lastAirportCheck.hdg)) > 110;
-
-  if (typeof loadAirportLights === 'function' && (movedDist > 8000 || (movedDist < 5000 && turnedAround))) {
-    lastAirportCheck = { lat: v.lat, lon: v.lon, hdg: hdg };
-    loadAirportLights(v.lat, v.lon, hdg);
-  }
+    if (CAM.s.agl == null || CAM.s.agl < 3000) ensureAirportLights(v.lat, v.lon, hdg);
 }
 
 
@@ -507,6 +501,7 @@ Cesium.Cesium3DTileset.fromIonAssetId(2275207)
 
     setCamRate(camShown);
     if (pendingScenes) syncScenes(pendingScenes);
+    if (lastLive) camFeed(lastLive);
   } catch (e) { camMsg('Cesium : ' + (e.message || e)); }
 }
 // ---------- Feux d'aéroport : pistes + taxiways (données OpenStreetMap via Overpass) ----------
