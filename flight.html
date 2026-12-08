@@ -530,14 +530,27 @@ const lerpCoord = (p1, p2, t) => ({
 });
 
 
-function addLight(lon, lat, h, color, size = 5) {
+// Ajoute une lumière au-dessus du bitume réel (Google 3D Tiles + terrain)
+function addLight(lon, lat, color, size = 7) {
+  const carto = Cesium.Cartographic.fromDegrees(lon, lat);
+  // 1. On mesure la hauteur réelle du sol 3D (Google 3D Tiles / scène importée)
+  let h = viewer.scene.sampleHeight(carto);
+  // 2. Si la tuile 3D n'est pas encore chargée à cet endroit, on prend le terrain mondial
+  if (h === undefined || isNaN(h)) h = viewer.scene.globe.getHeight(carto);
+  // 3. Dernier recours : la hauteur actuelle sous l'avion
+  if (h === undefined || isNaN(h)) h = CAM.th || 0;
+
   airportLights.add({
-    position: Cesium.Cartesian3.fromDegrees(lon, lat, h + 0.4),
+    position: Cesium.Cartesian3.fromDegrees(lon, lat, h + 1.2), // +1.2m pour ne jamais passer sous le bitume
     color: color,
     pixelSize: size,
-    scaleByDistance: new Cesium.NearFarScalar(100, 1.5, 8000, 0.3)
+    outlineColor: color.withAlpha(0.35), // Effet de halo lumineux
+    outlineWidth: 3,
+    scaleByDistance: new Cesium.NearFarScalar(150, 1.8, 12000, 0.4),
+    disableDepthTestDistance: 1500 // Garantit que les feux proches restent visibles même sur un sol irrégulier
   });
 }
+
 
 
 // Calcule le cap (en degrés 0-360) entre deux points GPS
