@@ -539,10 +539,6 @@ function addLight(lon, lat, h, color, size = 5) {
   });
 }
 
-const lerpCoord = (p1, p2, t) => ({
-  lat: p1.lat + (p2.lat - p1.lat) * t,
-  lon: p1.lon + (p2.lon - p1.lon) * t
-});
 
 // Calcule le cap (en degrés 0-360) entre deux points GPS
 function getBearing(p1, p2) {
