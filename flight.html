@@ -408,19 +408,54 @@ function camUpdate() {
   const k = 1 - Math.exp(-dt / TAU), ka = 1 - Math.exp(-dt / 0.2);
   r.lat += (tLat - r.lat) * k; r.lon += (tLon - r.lon) * k;
   r.hdg += angDiff(s.hdg, r.hdg) * ka; r.pitch += (s.pitch - r.pitch) * ka; r.bank += (s.bank - r.bank) * ka;
-  // Hauteur : près du sol = relief Cesium + hauteur sol du simulateur ; en altitude = altitude MSL corrigée de l'écart appris
-  const th = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(r.lon, r.lat)); if (th !== undefined) CAM.th = th;
-  let h = alt + CAM.off;
-  if (CAM.th != null && agl != null && agl < 1829) {
-    const hA = CAM.th + agl, w = Math.max(0, (agl - 914) / 915);
-    CAM.off += ((hA - alt) - CAM.off) * Math.min(1, dt * 0.5) * (1 - w);
-    h = hA * (1 - w) + (alt + CAM.off) * w;
+
+  // Hauteur : Interroger le relief le plus précis disponible (tuiles chargées + modèles 3D)
+  const carto = Cesium.Cartographic.fromDegrees(r.lon, r.lat);
+  let th = viewer.scene.sampleHeight(carto); // Prend en compte Google 3D Tiles ET vos scènes (LFPG)
+  if (th === undefined || isNaN(th)) {
+    th = viewer.scene.globe.getHeight(carto); // Repli sur le terrain mondial si les bâtiments 3D ne sont pas encore chargés
   }
-  if (CAM.th != null) h = Math.max(h, CAM.th + 1.5);
-  r.h = r.h == null ? h : r.h + (h - r.h) * (1 - Math.exp(-dt / 0.25));
-  viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(r.lon, r.lat, r.h),
-    orientation: { heading: (((r.hdg % 360) + 360) % 360) * DEG, pitch: PS * r.pitch * DEG, roll: RS * r.bank * DEG } });
+  if (th !== undefined && !isNaN(th)) CAM.th = th;
+
+  // Si on est près du sol (AGL < 1500m) et que le terrain Cesium n'est pas encore chargé, on attend avant de fixer r.h
+  if (CAM.th == null && agl != null && agl < 1500) return;
+
+  let hT = alt + CAM.off;
+  if (CAM.th != null && agl != null && agl < 1829) {
+    // Au sol ou à basse altitude : on colle strictement à (Hauteur terrain Cesium + Hauteur AGL du simu)
+    // On ajoute +2.5m minimum pour simuler la hauteur du cockpit/hublot par rapport aux roues
+    const minEyeHeight = Math.max(agl, 2.5);
+    const hA = CAM.th + minEyeHeight;
+    const w = Math.max(0, Math.min(1, (agl - 914) / 915));
+    CAM.off += ((hA - alt) - CAM.off) * Math.min(1, dt * 2.0) * (1 - w);
+    hT = hA * (1 - w) + (alt + CAM.off) * w;
+  }
+
+  // Initialisation immédiate à la bonne hauteur dès que le terrain est connu
+  if (r.h == null) {
+    r.h = hT;
+  } else {
+    r.h += s.vs * dt;
+    const eh = hT - r.h;
+    // Si l'écart est grand (ex: chargement tardif de la tuile terrain), on recale instantanément au lieu de ramper sous le sol
+    if (Math.abs(eh) > 15) {
+      r.h = hT;
+    } else {
+      r.h += eh * (1 - Math.exp(-dt / 0.5));
+    }
+  }
+
+  // Sécurité absolue anti-crash sous le sol (minimum 2.5 mètres au-dessus du sol/piste)
+  if (CAM.th != null) {
+    r.h = Math.max(r.h, CAM.th + 2.5);
+  }
+
+  viewer.camera.setView({
+    destination: Cesium.Cartesian3.fromDegrees(r.lon, r.lat, r.h),
+    orientation: { heading: (((r.hdg % 360) + 360) % 360) * DEG, pitch: PS * r.pitch * DEG, roll: RS * r.bank * DEG }
+  });
 }
+
 
 async function initCesium() {
   if (typeof Cesium === 'undefined') return camMsg('Cesium n’a pas pu être chargé (connexion internet ?).');
