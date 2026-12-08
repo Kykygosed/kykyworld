@@ -397,61 +397,81 @@ function camFeed(v) {
   if (camShown) $('camInfo').textContent = `ALT ${sp(v.alt)} ft · G/S ${n(v.gs)} kt · CAP ${String(Math.round(v.hdg || 0) % 360).padStart(3, '0')}°`;
 }
 
-// Chaque image : position estimée à partir de la vitesse sol et du cap, puis lissée → aucun saut entre deux mesures
 function camUpdate() {
   const s = CAM.s; if (!s || !viewer) return;
-  const now = performance.now(), dt = Math.min((now - CAM.last) / 1000, 0.25); CAM.last = now;
-  const TAU = 0.3, age = Math.min((now - s.t) / 1000, 1.5) + TAU, hr = s.hdg * DEG, d = s.gs * age;
-  const tLat = s.lat + d * Math.cos(hr) / 111320, tLon = s.lon + d * Math.sin(hr) / (111320 * Math.cos(s.lat * DEG));
-  const alt = s.alt + s.vs * age, agl = s.agl == null ? null : s.agl + s.vs * age;
-  const r = CAM.r || (CAM.r = { lat: tLat, lon: tLon, hdg: s.hdg, pitch: s.pitch, bank: s.bank, h: null });
-  const k = 1 - Math.exp(-dt / TAU), ka = 1 - Math.exp(-dt / 0.2);
-  r.lat += (tLat - r.lat) * k; r.lon += (tLon - r.lon) * k;
-  r.hdg += angDiff(s.hdg, r.hdg) * ka; r.pitch += (s.pitch - r.pitch) * ka; r.bank += (s.bank - r.bank) * ka;
+  const now = performance.now(), dt = Math.min((now - CAM.last) / 1000, 0.1); CAM.last = now;
+  const age = Math.min((now - s.t) / 1000, 2.0);
+  const hr = s.hdg * DEG;
 
-  // Hauteur : Interroger le relief le plus précis disponible (tuiles chargées + modèles 3D)
-  const carto = Cesium.Cartographic.fromDegrees(r.lon, r.lat);
-  let th = viewer.scene.sampleHeight(carto); // Prend en compte Google 3D Tiles ET vos scènes (LFPG)
-  if (th === undefined || isNaN(th)) {
-    th = viewer.scene.globe.getHeight(carto); // Repli sur le terrain mondial si les bâtiments 3D ne sont pas encore chargés
+  // Position réelle estimée de l'avion à l'instant T (sans décalage artificiel +TAU)
+  const estLat = s.lat + (s.gs * age * Math.cos(hr)) / 111320;
+  const estLon = s.lon + (s.gs * age * Math.sin(hr)) / (111320 * Math.cos(s.lat * DEG));
+  const estAlt = s.alt + s.vs * age;
+  const estAgl = s.agl == null ? null : s.agl + s.vs * age;
+
+  // Initialisation au tout premier paquet reçu
+  if (!CAM.r) {
+    CAM.r = { lat: estLat, lon: estLon, hdg: s.hdg, pitch: s.pitch, bank: s.bank, h: null };
   }
+  const r = CAM.r;
+
+  // 1. La caméra avance en continu à la vitesse de l'avion (zéro à-coup entre les paquets réseau)
+  const rHr = r.hdg * DEG;
+  r.lat += (s.gs * dt * Math.cos(rHr)) / 111320;
+  r.lon += (s.gs * dt * Math.sin(rHr)) / (111320 * Math.cos(r.lat * DEG));
+
+  // 2. Recalage ultra-doux vers la position GPS réelle (absorbe la latence réseau sans saut)
+  const errLat = estLat - r.lat;
+  const errLon = estLon - r.lon;
+  const distErr = Math.hypot(errLat * 111320, errLon * 111320 * Math.cos(r.lat * DEG));
+
+  if (distErr > 1000) {
+    // Téléportation UNIQUEMENT si vous changez d'aéroport dans le simulateur (> 1 km)
+    r.lat = estLat;
+    r.lon = estLon;
+  } else {
+    const smoothPos = 1 - Math.exp(-dt / 1.2); // Correction étalée sur 1.2s : invisible à l'œil
+    r.lat += errLat * smoothPos;
+    r.lon += errLon * smoothPos;
+  }
+
+  // 3. Rotation fluide (amortissement progressif du cap, tangage et roulis)
+  const smoothAng = 1 - Math.exp(-dt / 0.45);
+  r.hdg += angDiff(s.hdg, r.hdg) * smoothAng;
+  r.pitch += (s.pitch - r.pitch) * smoothAng;
+  r.bank += (s.bank - r.bank) * smoothAng;
+
+  // 4. Hauteur fluide et sécurité anti-sol
+  const carto = Cesium.Cartographic.fromDegrees(r.lon, r.lat);
+  let th = viewer.scene.sampleHeight(carto);
+  if (th === undefined || isNaN(th)) th = viewer.scene.globe.getHeight(carto);
   if (th !== undefined && !isNaN(th)) CAM.th = th;
 
-  let hT = alt + CAM.off;
-  if (CAM.th != null && agl != null && agl < 1829) {
-    // Au sol ou à basse altitude : on colle strictement à (Hauteur terrain Cesium + Hauteur AGL du simu)
-    // On ajoute +2.5m minimum pour simuler la hauteur du cockpit/hublot par rapport aux roues
-    const minEyeHeight = Math.max(agl, 2.5);
-    const hA = CAM.th + minEyeHeight;
-    const w = Math.max(0, Math.min(1, (agl - 914) / 915));
-    CAM.off += ((hA - alt) - CAM.off) * Math.min(1, dt * 2.0) * (1 - w);
-    hT = hA * (1 - w) + (alt + CAM.off) * w;
+  let hT = estAlt + CAM.off;
+  if (CAM.th != null && estAgl != null && estAgl < 1829) {
+    const hA = CAM.th + Math.max(estAgl, 2.5);
+    const w = Math.max(0, Math.min(1, (estAgl - 914) / 915));
+    CAM.off += ((hA - estAlt) - CAM.off) * Math.min(1, dt * 1.5) * (1 - w);
+    hT = hA * (1 - w) + (estAlt + CAM.off) * w;
   }
 
-  // Initialisation immédiate à la bonne hauteur dès que le terrain est connu
   if (r.h == null) {
     r.h = hT;
   } else {
     r.h += s.vs * dt;
     const eh = hT - r.h;
-    // Si l'écart est grand (ex: chargement tardif de la tuile terrain), on recale instantanément au lieu de ramper sous le sol
-    if (Math.abs(eh) > 15) {
-      r.h = hT;
-    } else {
-      r.h += eh * (1 - Math.exp(-dt / 0.5));
-    }
+    if (Math.abs(eh) > 100) r.h = hT; // Recalage instantané uniquement en cas de changement d'aéroport
+    else r.h += eh * (1 - Math.exp(-dt / 0.8)); // Transition verticale douce
   }
 
-  // Sécurité absolue anti-crash sous le sol (minimum 2.5 mètres au-dessus du sol/piste)
-  if (CAM.th != null) {
-    r.h = Math.max(r.h, CAM.th + 2.5);
-  }
+  if (CAM.th != null) r.h = Math.max(r.h, CAM.th + 2.5);
 
   viewer.camera.setView({
     destination: Cesium.Cartesian3.fromDegrees(r.lon, r.lat, r.h),
     orientation: { heading: (((r.hdg % 360) + 360) % 360) * DEG, pitch: PS * r.pitch * DEG, roll: RS * r.bank * DEG }
   });
 }
+
 
 
 async function initCesium() {
@@ -510,12 +530,7 @@ function syncScenes(data) {
 }
 db.ref('scenes').on('value', s => syncScenes(s.val()));
 initCesium();
-// Resynchronisation / Téléportation de sécurité toutes les 5 secondes
-setInterval(() => {
-  if (!CAM.s || !viewer) return;
-  // On réinitialise la position lissée 'CAM.r' sur les dernières coordonnées exactes reçues du simulateur
-  CAM.r = null; 
-}, 5000);
+
 
 // ---------- PA Announcement (WebRTC, signalisation via Firebase) ----------
 // Une liaison par cabine : pa/cabins/<id>/{offer,answer,pilotIce,cabinIce,chimeDone}.
