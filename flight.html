@@ -403,62 +403,52 @@ function camUpdate() {
   const age = Math.min((now - s.t) / 1000, 2.0);
   const hr = s.hdg * DEG;
 
-  // Position réelle estimée de l'avion à l'instant T
   const estLat = s.lat + (s.gs * age * Math.cos(hr)) / 111320;
   const estLon = s.lon + (s.gs * age * Math.sin(hr)) / (111320 * Math.cos(s.lat * DEG));
   const estAlt = s.alt + s.vs * age;
   const estAgl = s.agl == null ? null : s.agl + s.vs * age;
 
-  // Initialisation au tout premier paquet reçu
   if (!CAM.r) {
     CAM.r = { lat: estLat, lon: estLon, hdg: s.hdg, pitch: s.pitch, bank: s.bank, h: null, vHdg: 0, vPitch: 0, vBank: 0 };
   }
   const r = CAM.r;
 
-  // 1. La caméra avance en continu à la vitesse de l'avion (zéro à-coup entre les paquets réseau)
   const rHr = r.hdg * DEG;
   r.lat += (s.gs * dt * Math.cos(rHr)) / 111320;
   r.lon += (s.gs * dt * Math.sin(rHr)) / (111320 * Math.cos(r.lat * DEG));
 
-  // 2. Recalage ultra-doux vers la position GPS réelle (absorbe la latence réseau sans saut)
   const errLat = estLat - r.lat;
   const errLon = estLon - r.lon;
   const distErr = Math.hypot(errLat * 111320, errLon * 111320 * Math.cos(r.lat * DEG));
 
   if (distErr > 1000) {
-    // Téléportation UNIQUEMENT en cas de changement d'aéroport (> 1 km)
     r.lat = estLat;
     r.lon = estLon;
   } else {
-    const smoothPos = 1 - Math.exp(-dt / 1.2);
+    const smoothPos = 1 - Math.exp(-dt / 0.15); // <-- Modifié (plus d'élastique)
     r.lat += errLat * smoothPos;
     r.lon += errLon * smoothPos;
   }
 
-  // 3. Rotation avec inertie (ressort critique) : zéro saccade d'assiette, de roulis ou de cap
-  const omega = 2 / 0.7; // Inertie de 0.7s (augmentez à 0.9 ou 1.0 si la connexion réseau est lente)
+  const omega = 2 / 0.15; // <-- Modifié (assiette réactive et fluide)
   const exp = Math.exp(-omega * dt);
 
-  // Cap (Heading)
   const dHdg = angDiff(s.hdg, r.hdg);
   const errHdg = -dHdg;
   const tmpHdg = (r.vHdg + omega * errHdg) * dt;
   r.vHdg = (r.vHdg - omega * tmpHdg) * exp;
   r.hdg += -(errHdg + tmpHdg) * exp + dHdg;
 
-  // Assiette (Pitch)
   const errPitch = r.pitch - s.pitch;
   const tmpPitch = (r.vPitch + omega * errPitch) * dt;
   r.vPitch = (r.vPitch - omega * tmpPitch) * exp;
   r.pitch = s.pitch + (errPitch + tmpPitch) * exp;
 
-  // Inclinaison (Bank / Roll)
   const errBank = r.bank - s.bank;
   const tmpBank = (r.vBank + omega * errBank) * dt;
   r.vBank = (r.vBank - omega * tmpBank) * exp;
   r.bank = s.bank + (errBank + tmpBank) * exp;
 
-  // 4. Hauteur fluide et sécurité anti-sol
   const carto = Cesium.Cartographic.fromDegrees(r.lon, r.lat);
   let th = viewer.scene.sampleHeight(carto);
   if (th === undefined || isNaN(th)) th = viewer.scene.globe.getHeight(carto);
@@ -478,7 +468,7 @@ function camUpdate() {
     r.h += s.vs * dt;
     const eh = hT - r.h;
     if (Math.abs(eh) > 100) r.h = hT;
-    else r.h += eh * (1 - Math.exp(-dt / 0.8));
+    else r.h += eh * (1 - Math.exp(-dt / 0.2));
   }
 
   if (CAM.th != null) r.h = Math.max(r.h, CAM.th + 2.5);
@@ -488,9 +478,6 @@ function camUpdate() {
     orientation: { heading: (((r.hdg % 360) + 360) % 360) * DEG, pitch: PS * r.pitch * DEG, roll: RS * r.bank * DEG }
   });
 }
-
-
-
 
 async function initCesium() {
   if (typeof Cesium === 'undefined') return camMsg('Cesium n’a pas pu être chargé (connexion internet ?).');
