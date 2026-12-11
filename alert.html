@@ -94,9 +94,11 @@ body.isadmin #screen.preview{z-index:20}
   </div>
 </div>
 
-<!-- Firebase -->
+<!-- Firebase compat SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+<!-- meSpeak 2.0.2 -->
+<script src="https://cdn.jsdelivr.net/npm/mespeak@2.0.2/src/mespeak.js"></script>
 <script>
 const firebaseConfig={
   apiKey:"AIzaSyDQGmbiwh5LTVq0Wp1q9NrSQzs86vER2XM",
@@ -110,6 +112,13 @@ const firebaseConfig={
 const ADMIN_CODE="changeme";                 // ← à changer
 const LANG="fr";                              // langue de secours
 
+if (!window.firebase) {
+  throw new Error("Firebase SDK non chargé. Vérifie les imports Firebase.");
+}
+if (!firebaseConfig.databaseURL || firebaseConfig.databaseURL.includes("COLLER_ICI")) {
+  document.body.innerHTML = "<div style='padding:24px;color:white;background:#111;font:16px monospace'>Configuration Firebase incomplète : copie la valeur exacte de <b>databaseURL</b> depuis Firebase Console → Paramètres du projet → Général → Application Web.</div>";
+  throw new Error("databaseURL Firebase manquante.");
+}
 firebase.initializeApp(firebaseConfig);
 const R=firebase.database().ref("alertes");
 const PRESETS={
@@ -122,10 +131,18 @@ const $=s=>document.querySelector(s), uid=()=>Math.random().toString(36).slice(2
 const isAdmin=location.hash==="#admin";
 let S={},cur="header",sel=null,dragging=false,run=0,pend=[],lastTs=0,soundOn=false,meReady=false,first=true;
 
-/* ---------- Chargement de la voix eSpeak (Français) ---------- */
-if(window.meSpeak){
-  meSpeak.loadConfig("https://jsdelivr.net");
-  meSpeak.loadVoice("https://jsdelivr.net",()=>{meReady=true});
+/* ---------- Chargement de meSpeak (voix française) ---------- */
+if (window.meSpeak) {
+  meSpeak.loadVoice(
+    "https://cdn.jsdelivr.net/npm/mespeak@2.0.2/voices/fr.json",
+    (success, message) => {
+      meReady = !!success;
+      if (meReady) console.info("meSpeak : voix française chargée.");
+      else console.error("meSpeak : impossible de charger la voix française :", message);
+    }
+  );
+} else {
+  console.error("meSpeak : bibliothèque introuvable. La synthèse vocale du navigateur sera utilisée.");
 }
 
 /* ---------- titre d'onglet ---------- */
@@ -172,36 +189,83 @@ function getRadioFilter(active){
 
 function say(t){
   const v=S.voice||{};
-  return new Promise(async r=>{
-    if(!t||!t.trim())return r();
-    let dead=false;pend.push(()=>{dead=true;try{curSrc&&curSrc.stop()}catch(e){}r()});
-    if(window.meSpeak&&meReady){
+  return new Promise(resolve=>{
+    if(!t||!t.trim()) return resolve();
+
+    let finished=false;
+    let source=null;
+    const finish=()=>{
+      if(finished) return;
+      finished=true;
+      resolve();
+    };
+    pend.push(()=>{
+      try{ if(source) source.stop(); }catch(e){}
+      finish();
+    });
+
+    if(window.meSpeak && meReady){
       initTTS();
-      const raw=meSpeak.speak(t,{
-        speed:v.speed??150,
-        pitch:v.pitch??38,
-        range:v.range??5,
-        variant:v.variant||"m1",
-        rawdata:"array"
-      });
-      if(!raw||dead)return r();
-      const u8=new Uint8Array(raw);
-      ac.decodeAudioData(u8.buffer,buf=>{
-        if(dead)return;
-        const src=ac.createBufferSource();
-        src.buffer=buf;
-        src.connect(getRadioFilter(v.radio!==false));
-        curSrc=src;src.onended=r;src.start(0);
-      },()=>r());
+      try{
+        meSpeak.speak(t,{
+          speed:v.speed??150,
+          pitch:v.pitch??38,
+          variant:v.variant||"m1",
+          rawdata:true
+        },(success,id,stream)=>{
+          if(finished) return;
+          if(!success || !stream){
+            console.warn("meSpeak : génération audio impossible, utilisation de la voix du navigateur.");
+            browserSay(t,finish);
+            return;
+          }
+          const bytes = stream instanceof ArrayBuffer
+            ? stream
+            : (stream.buffer instanceof ArrayBuffer
+                ? stream.buffer.slice(stream.byteOffset||0,(stream.byteOffset||0)+stream.byteLength)
+                : new Uint8Array(stream).buffer);
+          ac.decodeAudioData(bytes.slice(0),buffer=>{
+            if(finished) return;
+            source=ac.createBufferSource();
+            source.buffer=buffer;
+            source.connect(getRadioFilter(v.radio!==false));
+            curSrc=source;
+            source.onended=finish;
+            source.start(0);
+          },err=>{
+            console.error("Décodage audio meSpeak impossible :",err);
+            browserSay(t,finish);
+          });
+        });
+      }catch(err){
+        console.error("Erreur meSpeak :",err);
+        browserSay(t,finish);
+      }
     }else{
-      console.warn("meSpeak non prêt, repli sur la synthèse du navigateur");
-      const u=new SpeechSynthesisUtterance(t);u.lang=LANG;u.pitch=0.5;u.rate=0.9;u.onend=u.onerror=()=>r();speechSynthesis.speak(u);
+      browserSay(t,finish);
     }
   });
 }
+function browserSay(t,done){
+  try{
+    console.warn("meSpeak non prêt, repli sur la synthèse du navigateur");
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang=LANG;
+    u.pitch=0.5;
+    u.rate=0.9;
+    u.onend=done;
+    u.onerror=done;
+    speechSynthesis.speak(u);
+  }catch(e){
+    console.error("Synthèse vocale du navigateur indisponible :",e);
+    done();
+  }
+}
 function stopAll(){
-  run++;pend.splice(0).forEach(f=>f());
+  run++;
+  pend.splice(0).forEach(f=>f());
   try{speechSynthesis.cancel()}catch(e){}
+  try{if(window.meSpeak) meSpeak.stop()}catch(e){}
 }
 
 /* ---------- séquence d'alerte ---------- */
@@ -240,15 +304,28 @@ $("#sndbtn").onclick=()=>{
 };
 
 /* ---------- côté admin ---------- */
+// Vérification locale du code avant de démarrer Firebase.
 if(isAdmin){
   if(localStorage.getItem("adm")!==ADMIN_CODE){
     const c=prompt("Code admin :");
-    if(c!==ADMIN_CODE){document.body.textContent="Accès refusé";throw 0}
+    if(c!==ADMIN_CODE){
+      document.body.textContent="Accès refusé";
+      throw new Error("Accès administrateur refusé");
+    }
     localStorage.setItem("adm",c);
   }
+}
+if(isAdmin){
   document.body.classList.add("isadmin");
-  $("#snd").remove();soundOn=true;initTTS();
-  Object.keys(PRESETS).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=k;$("#v_pre").appendChild(o)});
+  $("#snd").remove();
+  soundOn=true;
+  initTTS();
+  Object.keys(PRESETS).forEach(k=>{
+    const o=document.createElement("option");
+    o.value=k;
+    o.textContent=k;
+    $("#v_pre").appendChild(o);
+  });
   $("#v_pre").value="";
 }
 const inPanel=()=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#admin>div:last-child,#tts");
