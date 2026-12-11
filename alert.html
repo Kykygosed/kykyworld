@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALERTE</title>
+<style>
+@font-face{font-family:"VCR OSD Mono";src:local("VCR OSD Mono"),url("VCR_OSD_MONO.ttf")}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:"VCR OSD Mono",monospace}
+#screen{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center}
+#idle{color:#444;font-size:4vw;text-align:center}
+#view{display:none;position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;container-type:inline-size;background:#000;overflow:hidden}
+#screen.on #view{display:block}#screen.on #idle{display:none}
+.el{position:absolute;white-space:pre-wrap;line-height:1.1;user-select:none}
+img.el{height:auto}
+.blink{animation:bl .6s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+#snd{position:fixed;inset:0;background:#000d;z-index:9;display:flex;align-items:center;justify-content:center}
+button,select,input,textarea{font:inherit;background:#111;color:#fff;border:1px solid #555;padding:6px 10px}
+button{cursor:pointer}button:hover{background:#333}
+#snd button{font-size:5vw;padding:2vw 4vw;border:3px solid #f33;color:#f33}
+/* admin */
+#admin{display:none;grid-template-columns:230px 1fr 280px;height:100vh}
+body.isadmin #admin{display:grid}
+body.isadmin #screen:not(.preview){display:none}
+body.isadmin #screen.preview{z-index:20}
+#admin>div{padding:10px;overflow:auto;border-right:1px solid #333}
+#admin h3{margin:8px 0 4px;color:#f55;font-size:14px}
+.pg{display:flex;gap:4px;align-items:center;padding:4px;border:1px solid #333;margin:3px 0;cursor:pointer}
+.pg.cur{border-color:#f55;background:#200}.pg span{flex:1}
+.pg button{padding:0 6px}
+#stage{position:relative;width:100%;aspect-ratio:16/9;container-type:inline-size;background:#000;border:1px solid #666;overflow:hidden}
+.el.sel{outline:1px dashed #0ff;cursor:move}
+.el{cursor:move}
+#panel label{display:block;margin-top:8px;font-size:12px;color:#aaa}
+#panel input[type=text],#panel textarea,#panel select{width:100%}
+#panel input[type=range]{width:100%;padding:0}
+.row{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+#go{background:#a00;border-color:#f55;font-size:16px;width:100%;margin-top:6px}
+#status{font-size:12px;color:#8f8;margin-top:6px}
+</style></head>
+<body>
+
+<div id="screen">
+  <div id="idle">RIEN À SIGNALER</div>
+  <div id="view"></div>
+</div>
+<div id="snd"><button id="sndbtn">ACTIVER LE SON</button></div>
+
+<div id="admin">
+  <div>
+    <h3>PAGES</h3>
+    <div id="list"></div>
+    <button id="addpg" style="width:100%;margin-top:6px">+ Ajouter une page</button>
+  </div>
+  <div>
+    <div id="stage"></div>
+    <div class="row">
+      <button id="addtxt">+ Texte</button>
+      <button id="addimg">+ Image (b64)</button>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <h3>TEXTE TTS DE CETTE PAGE</h3>
+    <textarea id="tts" rows="5" style="width:100%" placeholder="Texte lu à voix haute…"></textarea>
+    <div class="row"><button id="ttstest">▶ Tester la voix</button></div>
+  </div>
+  <div id="panel" style="border:0">
+    <h3>ÉLÉMENT SÉLECTIONNÉ</h3>
+    <label>Texte</label><textarea id="e_text" rows="3"></textarea>
+    <label>Taille</label><input type="range" id="e_size" min="1" max="60" step="0.5">
+    <label>Couleur</label><input type="color" id="e_color">
+    <label><input type="checkbox" id="e_bold"> Gras</label>
+    <div class="row"><button id="e_del">🗑 Supprimer</button></div>
+    <h3>VOIX (eSpeak NG)</h3>
+    <label>Voix</label>
+    <select id="v_var"></select>
+    <label>Vitesse</label><input type="range" id="v_speed" min="80" max="300">
+    <label>Hauteur</label><input type="range" id="v_pitch" min="0" max="99">
+    <h3>DIFFUSION</h3>
+    <button id="go">🚨 DÉCLENCHER L'ALERTE</button>
+    <div class="row" style="margin-top:6px"><button id="stop">■ Stop</button><button id="prev">👁 Aperçu local</button></div>
+    <div id="status"></div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mespeak@2.0.2/mespeak.js"></script>
+<script>
+const firebaseConfig={
+  apiKey:"AIzaSyDQGmbiwh5LTVq0Wp1q9NrSQzs86vER2XM",
+  authDomain:"kychat-45596.firebaseapp.com",
+  databaseURL:"https://kychat-45596-default-rtdb.firebaseio.com",
+  projectId:"kychat-45596",
+  storageBucket:"kychat-45596.firebasestorage.app",
+  messagingSenderId:"104462848972",
+  appId:"1:104462848972:web:7ac49e63008e9a11150369"
+};
+const ADMIN_CODE="changeme";                 // ← à changer (protection légère, côté client)
+const ME_BASE="https://cdn.jsdelivr.net/npm/mespeak@2.0.2/";
+const LANG="fr";                              // voix eSpeak : fr, en/en-us, de, es…
+
+firebase.initializeApp(firebaseConfig);
+const R=firebase.database().ref("alertes");
+const $=s=>document.querySelector(s), uid=()=>Math.random().toString(36).slice(2,9);
+const isAdmin=location.hash==="#admin";
+let S={},cur="header",sel=null,dragging=false,run=0,pend=[],lastTs=0,soundOn=false,meReady=false,first=true;
+
+/* ---------- titre d'onglet ---------- */
+const T=["🚨 ALERTE D'URGENCE 🚨","⚠️ ATTENTION ⚠️","🔴 NE PAS IGNORER 🔴","📢 MESSAGE IMPORTANT 📢"];
+let ti=0;setInterval(()=>document.title=T[ti++%T.length],900);
+
+/* ---------- données ---------- */
+const pathOf=c=>c==="header"?"header":"pages/"+c;
+const node=c=>c==="header"?(S.header||{}):((S.pages||{})[c]||{});
+const sorted=()=>Object.entries(S.pages||{}).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
+R.on("value",s=>{S=s.val()||{};onData()});
+
+/* ---------- rendu ---------- */
+function renderEls(box,els,edit){
+  box.innerHTML="";
+  Object.entries(els||{}).forEach(([id,e])=>{
+    const img=e.t==="img",d=document.createElement(img?"img":"div");
+    if(img){d.src=e.src;d.draggable=false}else d.textContent=e.text||"";
+    d.className="el"+(edit&&id===sel?" sel":"");
+    d.style.left=e.x+"%";d.style.top=e.y+"%";
+    if(img)d.style.width=e.size+"cqw";
+    else{d.style.fontSize=e.size+"cqw";d.style.color=e.color||"#fff";d.style.fontWeight=e.bold?"bold":"normal"}
+    if(edit)d.onpointerdown=ev=>startDrag(ev,id,d,box);
+    box.appendChild(d);
+  });
+}
+
+/* ---------- TTS / audio ---------- */
+function initTTS(){
+  try{
+    meSpeak.loadConfig(ME_BASE+"mespeak_config.json");
+    meSpeak.loadVoice(ME_BASE+"voices/"+LANG+".json",ok=>{meReady=!!ok});
+  }catch(e){console.warn("meSpeak indisponible, repli sur la synthèse du navigateur",e)}
+}
+const wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);pend.push(()=>{clearTimeout(t);r()})});
+const aud=u=>new Promise(r=>{const a=new Audio(u);a.onended=a.onerror=()=>r();a.play().catch(()=>r());pend.push(()=>{a.pause();r()})});
+function say(t){
+  const v=S.voice||{};
+  return new Promise(r=>{
+    if(!t||!t.trim())return r();
+    pend.push(r);
+    if(meReady){
+      meSpeak.speak(t,{voice:LANG,variant:v.variant||"m3",speed:v.speed||150,pitch:v.pitch||40,wordgap:2},()=>r());
+    }else{
+      const u=new SpeechSynthesisUtterance(t);u.lang=LANG;u.onend=u.onerror=()=>r();speechSynthesis.speak(u);
+    }
+  });
+}
+function stopAll(){
+  run++;pend.splice(0).forEach(f=>f());
+  try{meSpeak.stop()}catch(e){}
+  try{speechSynthesis.cancel()}catch(e){}
+}
+
+/* ---------- séquence d'alerte ---------- */
+const scr=$("#screen"),view=$("#view");
+function idle(){scr.classList.remove("on");view.classList.remove("blink");view.innerHTML=""}
+async function play(){
+  stopAll();const my=run,ok=()=>my===run;
+  const h=S.header||{},pages=sorted().map(p=>p[1]);
+  scr.classList.add("on");renderEls(view,h.els,false);view.classList.add("blink");
+  await aud("LONG.mp3");if(!ok())return;
+  await aud("short.mp3");if(!ok())return;
+  await say(h.tts);if(!ok())return;
+  await wait(1000);if(!ok())return;
+  view.classList.remove("blink");
+  for(const p of pages){
+    renderEls(view,p.els,false);
+    await say(p.tts);if(!ok())return;
+    await wait(1000);if(!ok())return;
+  }
+  idle();
+  if(isAdmin)scr.classList.remove("preview");
+}
+
+/* ---------- côté spectateur ---------- */
+function onData(){
+  if(isAdmin){adminRender();return}
+  const L=S.live||{};
+  if(!L.on){if(lastTs||!first){stopAll();idle()}lastTs=0;first=false;return}
+  first=false;
+  if(soundOn&&L.ts!==lastTs){lastTs=L.ts;play()}
+}
+$("#sndbtn").onclick=()=>{
+  soundOn=true;$("#snd").remove();initTTS();
+  new Audio().play().catch(()=>{});
+  const L=S.live||{};if(L.on&&!isAdmin){lastTs=L.ts;play()}
+};
+
+/* ---------- côté admin ---------- */
+if(isAdmin){
+  if(localStorage.getItem("adm")!==ADMIN_CODE){
+    const c=prompt("Code admin :");
+    if(c!==ADMIN_CODE){document.body.textContent="Accès refusé";throw 0}
+    localStorage.setItem("adm",c);
+  }
+  document.body.classList.add("isadmin");
+  $("#snd").remove();soundOn=true;initTTS();
+  ["m1","m2","m3","m4","m5","m6","m7","f1","f2","f3","f4","f5","croak","whisper"].forEach(v=>{
+    const o=document.createElement("option");o.value=v;
+    o.textContent=v[0]==="m"?"Homme "+v.slice(1):v[0]==="f"?"Femme "+v.slice(1):v;
+    $("#v_var").appendChild(o);
+  });
+}
+const inPanel=()=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#admin>div:last-child,#tts");
+function adminRender(){
+  const l=$("#list");l.innerHTML="";
+  const ent=[["header",{}],...sorted()];
+  ent.forEach(([id],i)=>{
+    const d=document.createElement("div");d.className="pg"+(id===cur?" cur":"");
+    d.innerHTML=`<span>${id==="header"?"★ EN-TÊTE":"Page "+i}</span>`;
+    if(id!=="header"){
+      const up=document.createElement("button");up.textContent="↑";up.onclick=e=>{e.stopPropagation();swap(id,-1)};
+      const dn=document.createElement("button");dn.textContent="↓";dn.onclick=e=>{e.stopPropagation();swap(id,1)};
+      const x=document.createElement("button");x.textContent="✕";x.onclick=e=>{e.stopPropagation();if(confirm("Supprimer cette page ?")){if(cur===id)cur="header";R.child("pages/"+id).remove()}};
+      d.append(up,dn,x);
+    }
+    d.onclick=()=>{cur=id;sel=null;adminRender()};
+    l.appendChild(d);
+  });
+  if(cur!=="header"&&!(S.pages||{})[cur])cur="header";
+  if(!dragging)renderEls($("#stage"),node(cur).els,true);
+  if(document.activeElement!==$("#tts"))$("#tts").value=node(cur).tts||"";
+  if(!inPanel())fillPanel();
+  const L=S.live||{};$("#status").textContent=L.on?"● ALERTE EN COURS":"○ Aucune alerte";
+}
+function fillPanel(){
+  const e=sel&&(node(cur).els||{})[sel];
+  $("#e_text").value=e&&e.t!=="img"?e.text||"":"";
+  $("#e_size").value=e?e.size:5;
+  $("#e_color").value=e&&e.color||"#ffffff";
+  $("#e_bold").checked=!!(e&&e.bold);
+  const v=S.voice||{};$("#v_var").value=v.variant||"m3";$("#v_speed").value=v.speed||150;$("#v_pitch").value=v.pitch||40;
+}
+async function swap(id,dir){
+  const a=sorted(),i=a.findIndex(p=>p[0]===id),j=i+dir;if(j<0||j>=a.length)return;
+  const o1=a[i][1].order||0,o2=a[j][1].order||0;
+  await R.update({["pages/"+id+"/order"]:o2===o1?o1+dir:o2,["pages/"+a[j][0]+"/order"]:o1});
+}
+function startDrag(ev,id,d,box){
+  ev.preventDefault();sel=id;dragging=true;
+  const r=box.getBoundingClientRect(),e=node(cur).els[id],ox=ev.clientX,oy=ev.clientY;
+  let nx=e.x,ny=e.y;const sx=e.x,sy=e.y;
+  box.querySelectorAll(".sel").forEach(x=>x.classList.remove("sel"));d.classList.add("sel");
+  const mv=m=>{nx=sx+(m.clientX-ox)/r.width*100;ny=sy+(m.clientY-oy)/r.height*100;d.style.left=nx+"%";d.style.top=ny+"%"};
+  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);dragging=false;
+    R.child(pathOf(cur)+"/els/"+id).update({x:+nx.toFixed(2),y:+ny.toFixed(2)});fillPanel()};
+  addEventListener("pointermove",mv);addEventListener("pointerup",up);
+}
+const upd=(k,v)=>{if(sel)R.child(pathOf(cur)+"/els/"+sel+"/"+k).set(v)};
+if(isAdmin){
+  $("#addpg").onclick=()=>{const id=uid();R.child("pages/"+id).set({order:Date.now(),tts:"",els:{}});cur=id;sel=null};
+  $("#addtxt").onclick=()=>{const id=uid();sel=id;R.child(pathOf(cur)+"/els/"+id).set({t:"text",text:"Nouveau texte",x:10,y:10,size:5,color:"#ffffff"})};
+  $("#addimg").onclick=()=>$("#file").click();
+  $("#file").onchange=e=>{
+    const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+    rd.onload=()=>{const im=new Image();im.onload=()=>{
+      const k=Math.min(1,900/im.width),c=document.createElement("canvas");
+      c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      const png=f.type==="image/png",id=uid();sel=id;
+      R.child(pathOf(cur)+"/els/"+id).set({t:"img",src:c.toDataURL(png?"image/png":"image/jpeg",.85),x:10,y:10,size:30});
+    };im.src=rd.result};rd.readAsDataURL(f);e.target.value="";
+  };
+  $("#e_text").oninput=e=>upd("text",e.target.value);
+  $("#e_size").oninput=e=>upd("size",+e.target.value);
+  $("#e_color").oninput=e=>upd("color",e.target.value);
+  $("#e_bold").onchange=e=>upd("bold",e.target.checked);
+  $("#e_del").onclick=()=>{if(sel){R.child(pathOf(cur)+"/els/"+sel).remove();sel=null}};
+  $("#tts").onchange=e=>R.child(pathOf(cur)+"/tts").set(e.target.value);
+  $("#v_var").onchange=e=>R.child("voice/variant").set(e.target.value);
+  $("#v_speed").onchange=e=>R.child("voice/speed").set(+e.target.value);
+  $("#v_pitch").onchange=e=>R.child("voice/pitch").set(+e.target.value);
+  $("#ttstest").onclick=()=>{stopAll();say($("#tts").value||"Test de la voix d'alerte.")};
+  $("#go").onclick=()=>{if(confirm("Diffuser l'alerte à tout le monde ?"))R.child("live").set({on:true,ts:Date.now()})};
+  $("#stop").onclick=()=>{R.child("live").set({on:false,ts:Date.now()});stopAll();idle();scr.classList.remove("preview")};
+  $("#prev").onclick=()=>{scr.classList.add("preview");play()};
+  scr.onclick=()=>{if(scr.classList.contains("preview")){stopAll();idle();scr.classList.remove("preview")}};
+}
+</script>
+</body></html>
