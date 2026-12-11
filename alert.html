@@ -95,11 +95,11 @@ body.isadmin #screen.preview{z-index:20}
 </div>
 
 <!-- Firebase compat SDK -->
-<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
-<!-- meSpeak 2.0.2 -->
-<script src="https://cdn.jsdelivr.net/npm/mespeak@2.0.2/src/mespeak.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.masswerk.at/mespeak/mespeak.js"></script>
 <script>
+
 const firebaseConfig={
   apiKey:"AIzaSyDQGmbiwh5LTVq0Wp1q9NrSQzs86vER2XM",
   authDomain:"kychat-45596.firebaseapp.com",
@@ -109,304 +109,802 @@ const firebaseConfig={
   messagingSenderId:"104462848972",
   appId:"1:104462848972:web:7ac49e63008e9a11150369"
 };
-const ADMIN_CODE="changeme";                 // ← à changer
-const LANG="fr";                              // langue de secours
 
-if (!window.firebase) {
-  throw new Error("Firebase SDK non chargé. Vérifie les imports Firebase.");
-}
-if (!firebaseConfig.databaseURL || firebaseConfig.databaseURL.includes("COLLER_ICI")) {
-  document.body.innerHTML = "<div style='padding:24px;color:white;background:#111;font:16px monospace'>Configuration Firebase incomplète : copie la valeur exacte de <b>databaseURL</b> depuis Firebase Console → Paramètres du projet → Général → Application Web.</div>";
-  throw new Error("databaseURL Firebase manquante.");
-}
+const ADMIN_CODE = "changeme";
+const LANG = "fr";
+
 firebase.initializeApp(firebaseConfig);
-const R=firebase.database().ref("alertes");
-const PRESETS={
-  "EAS NOAA (Monocorde)":{speed:150,pitch:38,range:5,variant:"m1",radio:true},
-  "EAS Grave (Urgence)":{speed:140,pitch:25,range:0,variant:"m3",radio:true},
-  "FastHub (Défaut)":{speed:175,pitch:50,range:50,variant:"m1",radio:false},
-  "Voix Féminine Alerte":{speed:155,pitch:55,range:10,variant:"f1",radio:true}
-};
-const $=s=>document.querySelector(s), uid=()=>Math.random().toString(36).slice(2,9);
-const isAdmin=location.hash==="#admin";
-let S={},cur="header",sel=null,dragging=false,run=0,pend=[],lastTs=0,soundOn=false,meReady=false,first=true;
+const R = firebase.database().ref("alertes");
 
-/* ---------- Chargement de meSpeak (voix française) ---------- */
+const PRESETS = {
+  "EAS NOAA (Monocorde)": {
+    speed: 150, pitch: 38, range: 5, variant: "m1", radio: true
+  },
+  "EAS Grave (Urgence)": {
+    speed: 140, pitch: 25, range: 0, variant: "m3", radio: true
+  },
+  "FastHub (Défaut)": {
+    speed: 175, pitch: 50, range: 50, variant: "m1", radio: false
+  },
+  "Voix Féminine Alerte": {
+    speed: 155, pitch: 55, range: 10, variant: "f1", radio: true
+  }
+};
+
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const isAdmin = location.hash === "#admin";
+
+let S = {};
+let cur = "header";
+let sel = null;
+let dragging = false;
+let run = 0;
+let pend = [];
+let lastTs = 0;
+let soundOn = false;
+let meReady = false;
+let first = true;
+
+/* ---------- CHARGEMENT MESPEAK ---------- */
+
 if (window.meSpeak) {
-  meSpeak.loadVoice(
-    "https://cdn.jsdelivr.net/npm/mespeak@2.0.2/voices/fr.json",
-    (success, message) => {
-      meReady = !!success;
-      if (meReady) console.info("meSpeak : voix française chargée.");
-      else console.error("meSpeak : impossible de charger la voix française :", message);
+  meSpeak.loadVoice("fr", success => {
+    meReady = success;
+
+    if (!success) {
+      console.error("Impossible de charger la voix française.");
     }
-  );
-} else {
-  console.error("meSpeak : bibliothèque introuvable. La synthèse vocale du navigateur sera utilisée.");
+  });
 }
 
-/* ---------- titre d'onglet ---------- */
-const T=["🚨 ALERTE D'URGENCE 🚨","⚠️ ATTENTION ⚠️","🔴 NE PAS IGNORER 🔴","📢 MESSAGE IMPORTANT 📢"];
-let ti=0;setInterval(()=>document.title=T[ti++%T.length],900);
+/* ---------- TITRE D'ONGLET ---------- */
 
-/* ---------- données ---------- */
-const pathOf=c=>c==="header"?"header":"pages/"+c;
-const node=c=>c==="header"?(S.header||{}):((S.pages||{})[c]||{});
-const sorted=()=>Object.entries(S.pages||{}).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
-R.on("value",s=>{S=s.val()||{};onData()});
+const T = [
+  "🚨 ALERTE D'URGENCE 🚨",
+  "⚠️ ATTENTION ⚠️",
+  "🔴 NE PAS IGNORER 🔴",
+  "📢 MESSAGE IMPORTANT 📢"
+];
 
-/* ---------- rendu ---------- */
-function renderEls(box,els,edit){
-  box.innerHTML="";
-  Object.entries(els||{}).forEach(([id,e])=>{
-    const img=e.t==="img",d=document.createElement(img?"img":"div");
-    if(img){d.src=e.src;d.draggable=false}else d.textContent=e.text||"";
-    d.className="el"+(edit&&id===sel?" sel":"");
-    d.style.left=e.x+"%";d.style.top=e.y+"%";
-    if(img)d.style.width=e.size+"cqw";
-    else{d.style.fontSize=e.size+"cqw";d.style.color=e.color||"#fff";d.style.fontWeight=e.bold?"bold":"normal"}
-    if(edit)d.onpointerdown=ev=>startDrag(ev,id,d,box);
+let ti = 0;
+
+setInterval(() => {
+  document.title = T[ti++ % T.length];
+}, 900);
+
+/* ---------- DONNÉES ---------- */
+
+const pathOf = c =>
+  c === "header" ? "header" : "pages/" + c;
+
+const node = c =>
+  c === "header"
+    ? (S.header || {})
+    : ((S.pages || {})[c] || {});
+
+const sorted = () =>
+  Object.entries(S.pages || {}).sort(
+    (a, b) => (a[1].order || 0) - (b[1].order || 0)
+  );
+
+R.on("value", s => {
+  S = s.val() || {};
+  onData();
+});
+
+/* ---------- RENDU ---------- */
+
+function renderEls(box, els, edit) {
+  box.innerHTML = "";
+
+  Object.entries(els || {}).forEach(([id, e]) => {
+    const img = e.t === "img";
+    const d = document.createElement(img ? "img" : "div");
+
+    if (img) {
+      d.src = e.src;
+      d.draggable = false;
+    } else {
+      d.textContent = e.text || "";
+    }
+
+    d.className = "el" + (edit && id === sel ? " sel" : "");
+
+    d.style.left = e.x + "%";
+    d.style.top = e.y + "%";
+
+    if (img) {
+      d.style.width = e.size + "cqw";
+    } else {
+      d.style.fontSize = e.size + "cqw";
+      d.style.color = e.color || "#fff";
+      d.style.fontWeight = e.bold ? "bold" : "normal";
+    }
+
+    if (edit) {
+      d.onpointerdown = ev => startDrag(ev, id, d, box);
+    }
+
     box.appendChild(d);
   });
 }
 
-/* ---------- TTS / audio ---------- */
-let ac=null,curSrc=null;
-function initTTS(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}
-const wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);pend.push(()=>{clearTimeout(t);r()})});
-const aud=u=>new Promise(r=>{const a=new Audio(u);a.onended=a.onerror=()=>r();a.play().catch(()=>r());pend.push(()=>{a.pause();r()})});
+/* ---------- TTS / AUDIO ---------- */
 
-function getRadioFilter(active){
-  if(!active)return ac.destination;
-  const bp=ac.createBiquadFilter();
-  bp.type="bandpass";bp.frequency.value=1400;bp.Q.value=0.7;
-  const ws=ac.createWaveShaper();
-  const c=new Float32Array(44100);
-  for(let i=0;i<44100;i++){const x=(i*2)/44100-1;c[i]=((3+20)*x*20*(Math.PI/180))/(Math.PI+20*Math.abs(x))}
-  ws.curve=c;bp.connect(ws);ws.connect(ac.destination);
+let ac = null;
+let curSrc = null;
+
+function initTTS() {
+  ac = ac || new (
+    window.AudioContext || window.webkitAudioContext
+  )();
+
+  if (ac.state === "suspended") {
+    ac.resume();
+  }
+}
+
+const wait = ms => new Promise(r => {
+  const t = setTimeout(r, ms);
+
+  pend.push(() => {
+    clearTimeout(t);
+    r();
+  });
+});
+
+const aud = u => new Promise(r => {
+  const a = new Audio(u);
+
+  a.onended = a.onerror = () => r();
+
+  a.play().catch(() => r());
+
+  pend.push(() => {
+    a.pause();
+    r();
+  });
+});
+
+/* ---------- FILTRE RADIO ---------- */
+
+function getRadioFilter(active) {
+  if (!active) return ac.destination;
+
+  const bp = ac.createBiquadFilter();
+
+  bp.type = "bandpass";
+  bp.frequency.value = 1400;
+  bp.Q.value = 0.7;
+
+  const ws = ac.createWaveShaper();
+  const c = new Float32Array(44100);
+
+  for (let i = 0; i < 44100; i++) {
+    const x = (i * 2) / 44100 - 1;
+
+    c[i] =
+      ((3 + 20) * x * 20 * (Math.PI / 180)) /
+      (Math.PI + 20 * Math.abs(x));
+  }
+
+  ws.curve = c;
+
+  bp.connect(ws);
+  ws.connect(ac.destination);
+
   return bp;
 }
 
-function say(t){
-  const v=S.voice||{};
-  return new Promise(resolve=>{
-    if(!t||!t.trim()) return resolve();
+/* ---------- SYNTHÈSE VOCALE ---------- */
 
-    let finished=false;
-    let source=null;
-    const finish=()=>{
-      if(finished) return;
-      finished=true;
+function say(t) {
+  const v = S.voice || {};
+
+  return new Promise(resolve => {
+    if (!t || !t.trim()) {
+      resolve();
+      return;
+    }
+
+    let dead = false;
+    let finished = false;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
       resolve();
     };
-    pend.push(()=>{
-      try{ if(source) source.stop(); }catch(e){}
+
+    pend.push(() => {
+      dead = true;
+
+      try {
+        if (curSrc) curSrc.stop();
+      } catch (e) {}
+
       finish();
     });
 
-    if(window.meSpeak && meReady){
+    function browserVoice() {
+      if (dead) {
+        finish();
+        return;
+      }
+
+      const u = new SpeechSynthesisUtterance(t);
+
+      u.lang = LANG;
+      u.pitch = 0.5;
+      u.rate = 0.9;
+
+      u.onend = finish;
+      u.onerror = finish;
+
+      speechSynthesis.speak(u);
+    }
+
+    if (!window.meSpeak || !meReady) {
+      browserVoice();
+      return;
+    }
+
+    try {
       initTTS();
-      try{
-        meSpeak.speak(t,{
-          speed:v.speed??150,
-          pitch:v.pitch??38,
-          variant:v.variant||"m1",
-          rawdata:true
-        },(success,id,stream)=>{
-          if(finished) return;
-          if(!success || !stream){
-            console.warn("meSpeak : génération audio impossible, utilisation de la voix du navigateur.");
-            browserSay(t,finish);
+
+      meSpeak.speak(
+        t,
+        {
+          speed: v.speed ?? 150,
+          pitch: v.pitch ?? 38,
+          variant: v.variant || "m1",
+          rawdata: "array"
+        },
+        (success, id, raw) => {
+          if (dead) {
+            finish();
             return;
           }
-          const bytes = stream instanceof ArrayBuffer
-            ? stream
-            : (stream.buffer instanceof ArrayBuffer
-                ? stream.buffer.slice(stream.byteOffset||0,(stream.byteOffset||0)+stream.byteLength)
-                : new Uint8Array(stream).buffer);
-          ac.decodeAudioData(bytes.slice(0),buffer=>{
-            if(finished) return;
-            source=ac.createBufferSource();
-            source.buffer=buffer;
-            source.connect(getRadioFilter(v.radio!==false));
-            curSrc=source;
-            source.onended=finish;
-            source.start(0);
-          },err=>{
-            console.error("Décodage audio meSpeak impossible :",err);
-            browserSay(t,finish);
-          });
-        });
-      }catch(err){
-        console.error("Erreur meSpeak :",err);
-        browserSay(t,finish);
-      }
-    }else{
-      browserSay(t,finish);
+
+          if (!success || !raw) {
+            browserVoice();
+            return;
+          }
+
+          const u8 = new Uint8Array(raw);
+
+          ac.decodeAudioData(
+            u8.buffer.slice(
+              u8.byteOffset,
+              u8.byteOffset + u8.byteLength
+            ),
+            buf => {
+              if (dead) {
+                finish();
+                return;
+              }
+
+              const src = ac.createBufferSource();
+
+              src.buffer = buf;
+              src.connect(getRadioFilter(v.radio !== false));
+
+              curSrc = src;
+              src.onended = finish;
+
+              src.start(0);
+            },
+            () => browserVoice()
+          );
+        }
+      );
+    } catch (e) {
+      console.error("Erreur meSpeak :", e);
+      browserVoice();
     }
   });
 }
-function browserSay(t,done){
-  try{
-    console.warn("meSpeak non prêt, repli sur la synthèse du navigateur");
-    const u=new SpeechSynthesisUtterance(t);
-    u.lang=LANG;
-    u.pitch=0.5;
-    u.rate=0.9;
-    u.onend=done;
-    u.onerror=done;
-    speechSynthesis.speak(u);
-  }catch(e){
-    console.error("Synthèse vocale du navigateur indisponible :",e);
-    done();
-  }
-}
-function stopAll(){
+
+function stopAll() {
   run++;
-  pend.splice(0).forEach(f=>f());
-  try{speechSynthesis.cancel()}catch(e){}
-  try{if(window.meSpeak) meSpeak.stop()}catch(e){}
+
+  pend.splice(0).forEach(f => f());
+
+  try {
+    speechSynthesis.cancel();
+  } catch (e) {}
+
+  try {
+    if (window.meSpeak) meSpeak.stop();
+  } catch (e) {}
 }
 
-/* ---------- séquence d'alerte ---------- */
-const scr=$("#screen"),view=$("#view");
-function idle(){scr.classList.remove("on");view.classList.remove("blink");view.innerHTML=""}
-async function play(){
-  stopAll();const my=run,ok=()=>my===run;
-  const h=S.header||{},pages=sorted().map(p=>p[1]);
-  scr.classList.add("on");renderEls(view,h.els,false);view.classList.add("blink");
-  await aud("LONG.mp3");if(!ok())return;
-  await aud("short.mp3");if(!ok())return;
-  await say(h.tts);if(!ok())return;
-  await wait(1000);if(!ok())return;
+/* ---------- SÉQUENCE D'ALERTE ---------- */
+
+const scr = $("#screen");
+const view = $("#view");
+
+function idle() {
+  scr.classList.remove("on");
   view.classList.remove("blink");
-  for(const p of pages){
-    renderEls(view,p.els,false);
-    await say(p.tts);if(!ok())return;
-    await wait(1000);if(!ok())return;
-  }
-  idle();
-  if(isAdmin)scr.classList.remove("preview");
+  view.innerHTML = "";
 }
 
-/* ---------- côté spectateur ---------- */
-function onData(){
-  if(isAdmin){adminRender();return}
-  const L=S.live||{};
-  if(!L.on){if(lastTs||!first){stopAll();idle()}lastTs=0;first=false;return}
-  first=false;
-  if(soundOn&&L.ts!==lastTs){lastTs=L.ts;play()}
+async function play() {
+  stopAll();
+
+  const my = run;
+  const ok = () => my === run;
+
+  const h = S.header || {};
+  const pages = sorted().map(p => p[1]);
+
+  scr.classList.add("on");
+
+  renderEls(view, h.els, false);
+  view.classList.add("blink");
+
+  await aud("LONG.mp3");
+  if (!ok()) return;
+
+  await aud("short.mp3");
+  if (!ok()) return;
+
+  await say(h.tts);
+  if (!ok()) return;
+
+  await wait(1000);
+  if (!ok()) return;
+
+  view.classList.remove("blink");
+
+  for (const p of pages) {
+    renderEls(view, p.els, false);
+
+    await say(p.tts);
+    if (!ok()) return;
+
+    await wait(1000);
+    if (!ok()) return;
+  }
+
+  idle();
+
+  if (isAdmin) {
+    scr.classList.remove("preview");
+  }
 }
-$("#sndbtn").onclick=()=>{
-  soundOn=true;$("#snd").remove();initTTS();
-  new Audio().play().catch(()=>{});
-  const L=S.live||{};if(L.on&&!isAdmin){lastTs=L.ts;play()}
+
+/* ---------- CÔTÉ SPECTATEUR ---------- */
+
+function onData() {
+  if (isAdmin) {
+    adminRender();
+    return;
+  }
+
+  const L = S.live || {};
+
+  if (!L.on) {
+    if (lastTs || !first) {
+      stopAll();
+      idle();
+    }
+
+    lastTs = 0;
+    first = false;
+    return;
+  }
+
+  first = false;
+
+  if (soundOn && L.ts !== lastTs) {
+    lastTs = L.ts;
+    play();
+  }
+}
+
+$("#sndbtn").onclick = () => {
+  soundOn = true;
+
+  $("#snd").remove();
+
+  initTTS();
+
+  new Audio().play().catch(() => {});
+
+  const L = S.live || {};
+
+  if (L.on && !isAdmin) {
+    lastTs = L.ts;
+    play();
+  }
 };
 
-/* ---------- côté admin ---------- */
-// Vérification locale du code avant de démarrer Firebase.
-if(isAdmin){
-  if(localStorage.getItem("adm")!==ADMIN_CODE){
-    const c=prompt("Code admin :");
-    if(c!==ADMIN_CODE){
-      document.body.textContent="Accès refusé";
-      throw new Error("Accès administrateur refusé");
+/* ---------- CÔTÉ ADMIN ---------- */
+
+if (isAdmin) {
+  if (localStorage.getItem("adm") !== ADMIN_CODE) {
+    const c = prompt("Code admin :");
+
+    if (c !== ADMIN_CODE) {
+      document.body.textContent = "Accès refusé";
+      throw new Error("Accès refusé");
     }
-    localStorage.setItem("adm",c);
+
+    localStorage.setItem("adm", c);
   }
-}
-if(isAdmin){
+
   document.body.classList.add("isadmin");
+
   $("#snd").remove();
-  soundOn=true;
+
+  soundOn = true;
+
   initTTS();
-  Object.keys(PRESETS).forEach(k=>{
-    const o=document.createElement("option");
-    o.value=k;
-    o.textContent=k;
+
+  Object.keys(PRESETS).forEach(k => {
+    const o = document.createElement("option");
+
+    o.value = k;
+    o.textContent = k;
+
     $("#v_pre").appendChild(o);
   });
-  $("#v_pre").value="";
+
+  $("#v_pre").value = "";
 }
-const inPanel=()=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#admin>div:last-child,#tts");
-function adminRender(){
-  const l=$("#list");l.innerHTML="";
-  const ent=[["header",{}],...sorted()];
-  ent.forEach(([id],i)=>{
-    const d=document.createElement("div");d.className="pg"+(id===cur?" cur":"");
-    d.innerHTML=`<span>${id==="header"?"★ EN-TÊTE":"Page "+i}</span>`;
-    if(id!=="header"){
-      const up=document.createElement("button");up.textContent="↑";up.onclick=e=>{e.stopPropagation();swap(id,-1)};
-      const dn=document.createElement("button");dn.textContent="↓";dn.onclick=e=>{e.stopPropagation();swap(id,1)};
-      const x=document.createElement("button");x.textContent="✕";x.onclick=e=>{e.stopPropagation();if(confirm("Supprimer cette page ?")){if(cur===id)cur="header";R.child("pages/"+id).remove()}};
-      d.append(up,dn,x);
+
+const inPanel = () =>
+  document.activeElement &&
+  document.activeElement.closest &&
+  document.activeElement.closest("#admin>div:last-child,#tts");
+
+/* ---------- AFFICHAGE ADMIN ---------- */
+
+function adminRender() {
+  const l = $("#list");
+
+  l.innerHTML = "";
+
+  const ent = [["header", {}], ...sorted()];
+
+  ent.forEach(([id], i) => {
+    const d = document.createElement("div");
+
+    d.className = "pg" + (id === cur ? " cur" : "");
+
+    d.innerHTML =
+      `<span>${id === "header" ? "★ EN-TÊTE" : "Page " + i}</span>`;
+
+    if (id !== "header") {
+      const up = document.createElement("button");
+
+      up.textContent = "↑";
+      up.onclick = e => {
+        e.stopPropagation();
+        swap(id, -1);
+      };
+
+      const dn = document.createElement("button");
+
+      dn.textContent = "↓";
+      dn.onclick = e => {
+        e.stopPropagation();
+        swap(id, 1);
+      };
+
+      const x = document.createElement("button");
+
+      x.textContent = "✕";
+      x.onclick = e => {
+        e.stopPropagation();
+
+        if (confirm("Supprimer cette page ?")) {
+          if (cur === id) cur = "header";
+
+          R.child("pages/" + id).remove();
+        }
+      };
+
+      d.append(up, dn, x);
     }
-    d.onclick=()=>{cur=id;sel=null;adminRender()};
+
+    d.onclick = () => {
+      cur = id;
+      sel = null;
+      adminRender();
+    };
+
     l.appendChild(d);
   });
-  if(cur!=="header"&&!(S.pages||{})[cur])cur="header";
-  if(!dragging)renderEls($("#stage"),node(cur).els,true);
-  if(document.activeElement!==$("#tts"))$("#tts").value=node(cur).tts||"";
-  if(!inPanel())fillPanel();
-  const L=S.live||{};$("#status").textContent=L.on?"● ALERTE EN COURS":"○ Aucune alerte";
+
+  if (cur !== "header" && !(S.pages || {})[cur]) {
+    cur = "header";
+  }
+
+  if (!dragging) {
+    renderEls($("#stage"), node(cur).els, true);
+  }
+
+  if (document.activeElement !== $("#tts")) {
+    $("#tts").value = node(cur).tts || "";
+  }
+
+  if (!inPanel()) {
+    fillPanel();
+  }
+
+  const L = S.live || {};
+
+  $("#status").textContent = L.on
+    ? "● ALERTE EN COURS"
+    : "○ Aucune alerte";
 }
-function fillPanel(){
-  const e=sel&&(node(cur).els||{})[sel];
-  $("#e_text").value=e&&e.t!=="img"?e.text||"":"";
-  $("#e_size").value=e?e.size:5;
-  $("#e_color").value=e&&e.color||"#ffffff";
-  $("#e_bold").checked=!!(e&&e.bold);
-  const v=S.voice||{};
-  $("#v_variant").value=v.variant||"m1";
-  $("#v_speed").value=v.speed??150;
-  $("#v_pitch").value=v.pitch??38;
-  $("#v_range").value=v.range??5;
-  $("#v_radio").checked=v.radio!==false;
+
+/* ---------- PANNEAU DE CONFIGURATION ---------- */
+
+function fillPanel() {
+  const e = sel && (node(cur).els || {})[sel];
+
+  $("#e_text").value =
+    e && e.t !== "img" ? e.text || "" : "";
+
+  $("#e_size").value = e ? e.size : 5;
+  $("#e_color").value = e && e.color || "#ffffff";
+  $("#e_bold").checked = !!(e && e.bold);
+
+  const v = S.voice || {};
+
+  $("#v_variant").value = v.variant || "m1";
+  $("#v_speed").value = v.speed ?? 150;
+  $("#v_pitch").value = v.pitch ?? 38;
+  $("#v_range").value = v.range ?? 5;
+  $("#v_radio").checked = v.radio !== false;
 }
-async function swap(id,dir){
-  const a=sorted(),i=a.findIndex(p=>p[0]===id),j=i+dir;if(j<0||j>=a.length)return;
-  const o1=a[i][1].order||0,o2=a[j][1].order||0;
-  await R.update({["pages/"+id+"/order"]:o2===o1?o1+dir:o2,["pages/"+a[j][0]+"/order"]:o1});
+
+/* ---------- DÉPLACEMENT DES PAGES ---------- */
+
+async function swap(id, dir) {
+  const a = sorted();
+
+  const i = a.findIndex(p => p[0] === id);
+  const j = i + dir;
+
+  if (j < 0 || j >= a.length) return;
+
+  const o1 = a[i][1].order || 0;
+  const o2 = a[j][1].order || 0;
+
+  await R.update({
+    ["pages/" + id + "/order"]:
+      o2 === o1 ? o1 + dir : o2,
+
+    ["pages/" + a[j][0] + "/order"]: o1
+  });
 }
-function startDrag(ev,id,d,box){
-  ev.preventDefault();sel=id;dragging=true;
-  const r=box.getBoundingClientRect(),e=node(cur).els[id],ox=ev.clientX,oy=ev.clientY;
-  let nx=e.x,ny=e.y;const sx=e.x,sy=e.y;
-  box.querySelectorAll(".sel").forEach(x=>x.classList.remove("sel"));d.classList.add("sel");
-  const mv=m=>{nx=sx+(m.clientX-ox)/r.width*100;ny=sy+(m.clientY-oy)/r.height*100;d.style.left=nx+"%";d.style.top=ny+"%"};
-  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);dragging=false;
-    R.child(pathOf(cur)+"/els/"+id).update({x:+nx.toFixed(2),y:+ny.toFixed(2)});fillPanel()};
-  addEventListener("pointermove",mv);addEventListener("pointerup",up);
-}
-const upd=(k,v)=>{if(sel)R.child(pathOf(cur)+"/els/"+sel+"/"+k).set(v)};
-if(isAdmin){
-  $("#addpg").onclick=()=>{const id=uid();R.child("pages/"+id).set({order:Date.now(),tts:"",els:{}});cur=id;sel=null};
-  $("#addtxt").onclick=()=>{const id=uid();sel=id;R.child(pathOf(cur)+"/els/"+id).set({t:"text",text:"Nouveau texte",x:10,y:10,size:5,color:"#ffffff"})};
-  $("#addimg").onclick=()=>$("#file").click();
-  $("#file").onchange=e=>{
-    const f=e.target.files[0];if(!f)return;const rd=new FileReader();
-    rd.onload=()=>{const im=new Image();im.onload=()=>{
-      const k=Math.min(1,900/im.width),c=document.createElement("canvas");
-      c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
-      const png=f.type==="image/png",id=uid();sel=id;
-      R.child(pathOf(cur)+"/els/"+id).set({t:"img",src:c.toDataURL(png?"image/png":"image/jpeg",.85),x:10,y:10,size:30});
-    };im.src=rd.result};rd.readAsDataURL(f);e.target.value="";
+
+/* ---------- DÉPLACEMENT DES ÉLÉMENTS ---------- */
+
+function startDrag(ev, id, d, box) {
+  ev.preventDefault();
+
+  sel = id;
+  dragging = true;
+
+  const r = box.getBoundingClientRect();
+  const e = node(cur).els[id];
+
+  const ox = ev.clientX;
+  const oy = ev.clientY;
+
+  let nx = e.x;
+  let ny = e.y;
+
+  const sx = e.x;
+  const sy = e.y;
+
+  box.querySelectorAll(".sel").forEach(x => {
+    x.classList.remove("sel");
+  });
+
+  d.classList.add("sel");
+
+  const mv = m => {
+    nx = sx + (m.clientX - ox) / r.width * 100;
+    ny = sy + (m.clientY - oy) / r.height * 100;
+
+    d.style.left = nx + "%";
+    d.style.top = ny + "%";
   };
-  $("#e_text").oninput=e=>upd("text",e.target.value);
-  $("#e_size").oninput=e=>upd("size",+e.target.value);
-  $("#e_color").oninput=e=>upd("color",e.target.value);
-  $("#e_bold").onchange=e=>upd("bold",e.target.checked);
-  $("#e_del").onclick=()=>{if(sel){R.child(pathOf(cur)+"/els/"+sel).remove();sel=null}};
-  $("#tts").onchange=e=>R.child(pathOf(cur)+"/tts").set(e.target.value);
-  $("#v_pre").onchange=e=>{const p=PRESETS[e.target.value];if(p)R.child("voice").set(p)};
-  ["speed","pitch","range"].forEach(k=>$("#v_"+k).onchange=e=>R.child("voice/"+k).set(+e.target.value));
-  $("#v_variant").onchange=e=>R.child("voice/variant").set(e.target.value);
-  $("#v_radio").onchange=e=>R.child("voice/radio").set(e.target.checked);
-  $("#ttstest").onclick=()=>{stopAll();say($("#tts").value||"Ceci est un test du système d'alerte d'urgence.")};
-  $("#go").onclick=()=>{if(confirm("Diffuser l'alerte à tout le monde ?"))R.child("live").set({on:true,ts:Date.now()})};
-  $("#stop").onclick=()=>{R.child("live").set({on:false,ts:Date.now()});stopAll();idle();scr.classList.remove("preview")};
-  $("#prev").onclick=()=>{scr.classList.add("preview");play()};
-  scr.onclick=()=>{if(scr.classList.contains("preview")){stopAll();idle();scr.classList.remove("preview")}};
+
+  const up = () => {
+    removeEventListener("pointermove", mv);
+    removeEventListener("pointerup", up);
+
+    dragging = false;
+
+    R.child(pathOf(cur) + "/els/" + id).update({
+      x: +nx.toFixed(2),
+      y: +ny.toFixed(2)
+    });
+
+    fillPanel();
+  };
+
+  addEventListener("pointermove", mv);
+  addEventListener("pointerup", up);
 }
+
+const upd = (k, v) => {
+  if (sel) {
+    R.child(pathOf(cur) + "/els/" + sel + "/" + k).set(v);
+  }
+};
+
+/* ---------- COMMANDES ADMIN ---------- */
+
+if (isAdmin) {
+
+  $("#addpg").onclick = () => {
+    const id = uid();
+
+    R.child("pages/" + id).set({
+      order: Date.now(),
+      tts: "",
+      els: {}
+    });
+
+    cur = id;
+    sel = null;
+  };
+
+  $("#addtxt").onclick = () => {
+    const id = uid();
+
+    sel = id;
+
+    R.child(pathOf(cur) + "/els/" + id).set({
+      t: "text",
+      text: "Nouveau texte",
+      x: 10,
+      y: 10,
+      size: 5,
+      color: "#ffffff"
+    });
+  };
+
+  $("#addimg").onclick = () => $("#file").click();
+
+  $("#file").onchange = e => {
+    const f = e.target.files[0];
+
+    if (!f) return;
+
+    const rd = new FileReader();
+
+    rd.onload = () => {
+      const im = new Image();
+
+      im.onload = () => {
+        const k = Math.min(1, 900 / im.width);
+
+        const c = document.createElement("canvas");
+
+        c.width = im.width * k;
+        c.height = im.height * k;
+
+        c.getContext("2d").drawImage(
+          im, 0, 0, c.width, c.height
+        );
+
+        const png = f.type === "image/png";
+        const id = uid();
+
+        sel = id;
+
+        R.child(pathOf(cur) + "/els/" + id).set({
+          t: "img",
+          src: c.toDataURL(
+            png ? "image/png" : "image/jpeg",
+            0.85
+          ),
+          x: 10,
+          y: 10,
+          size: 30
+        });
+      };
+
+      im.src = rd.result;
+    };
+
+    rd.readAsDataURL(f);
+    e.target.value = "";
+  };
+
+  $("#e_text").oninput = e => upd("text", e.target.value);
+  $("#e_size").oninput = e => upd("size", +e.target.value);
+  $("#e_color").oninput = e => upd("color", e.target.value);
+  $("#e_bold").onchange = e => upd("bold", e.target.checked);
+
+  $("#e_del").onclick = () => {
+    if (sel) {
+      R.child(pathOf(cur) + "/els/" + sel).remove();
+      sel = null;
+    }
+  };
+
+  $("#tts").onchange = e => {
+    R.child(pathOf(cur) + "/tts").set(e.target.value);
+  };
+
+  $("#v_pre").onchange = e => {
+    const p = PRESETS[e.target.value];
+
+    if (p) {
+      R.child("voice").set(p);
+    }
+  };
+
+  ["speed", "pitch", "range"].forEach(k => {
+    $("#v_" + k).onchange = e => {
+      R.child("voice/" + k).set(+e.target.value);
+    };
+  });
+
+  $("#v_variant").onchange = e => {
+    R.child("voice/variant").set(e.target.value);
+  };
+
+  $("#v_radio").onchange = e => {
+    R.child("voice/radio").set(e.target.checked);
+  };
+
+  $("#ttstest").onclick = () => {
+    stopAll();
+
+    say(
+      $("#tts").value ||
+      "Ceci est un test du système d'alerte d'urgence."
+    );
+  };
+
+  $("#go").onclick = () => {
+    if (confirm("Diffuser l'alerte à tout le monde ?")) {
+      R.child("live").set({
+        on: true,
+        ts: Date.now()
+      });
+    }
+  };
+
+  $("#stop").onclick = () => {
+    R.child("live").set({
+      on: false,
+      ts: Date.now()
+    });
+
+    stopAll();
+    idle();
+
+    scr.classList.remove("preview");
+  };
+
+  $("#prev").onclick = () => {
+    scr.classList.add("preview");
+    play();
+  };
+
+  scr.onclick = () => {
+    if (scr.classList.contains("preview")) {
+      stopAll();
+      idle();
+
+      scr.classList.remove("preview");
+    }
+  };
+}
+
 </script>
 </body></html>
