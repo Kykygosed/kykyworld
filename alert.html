@@ -70,12 +70,23 @@ body.isadmin #screen.preview{z-index:20}
     <label>Couleur</label><input type="color" id="e_color">
     <label><input type="checkbox" id="e_bold"> Gras</label>
     <div class="row"><button id="e_del">🗑 Supprimer</button></div>
-    <h3>VOIX (SAM)</h3>
+    
+    <h3>VOIX EAS (eSpeak)</h3>
     <label>Préréglage</label><select id="v_pre"></select>
-    <label>Vitesse</label><input type="range" id="v_speed" min="20" max="200">
-    <label>Hauteur</label><input type="range" id="v_pitch" min="0" max="255">
-    <label>Gorge</label><input type="range" id="v_throat" min="0" max="255">
-    <label>Bouche</label><input type="range" id="v_mouth" min="0" max="255">
+    <label>Variante de voix</label>
+    <select id="v_variant">
+      <option value="m1">Male 1 (EAS Classique)</option>
+      <option value="m2">Male 2</option>
+      <option value="m3">Male 3 (Grave)</option>
+      <option value="m7">Male 7 (Métallique)</option>
+      <option value="f1">Female 1</option>
+      <option value="croak">Croak (Robot cassé)</option>
+    </select>
+    <label>Vitesse (Speed)</label><input type="range" id="v_speed" min="80" max="260">
+    <label>Hauteur (Pitch)</label><input type="range" id="v_pitch" min="0" max="99">
+    <label>Intonation (0 = Robotique EAS)</label><input type="range" id="v_range" min="0" max="100">
+    <label><input type="checkbox" id="v_radio"> Filtre Radio EAS</label>
+
     <h3>DIFFUSION</h3>
     <button id="go">🚨 DÉCLENCHER L'ALERTE</button>
     <div class="row" style="margin-top:6px"><button id="stop">■ Stop</button><button id="prev">👁 Aperçu local</button></div>
@@ -83,28 +94,39 @@ body.isadmin #screen.preview{z-index:20}
   </div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sam-js@0.3.1/dist/samjs.min.js"></script>
+<script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
+<script src="https://jsdelivr.net"></script>
 <script>
 const firebaseConfig={
   apiKey:"AIzaSyDQGmbiwh5LTVq0Wp1q9NrSQzs86vER2XM",
-  authDomain:"kychat-45596.firebaseapp.com",
-  databaseURL:"https://kychat-45596-default-rtdb.firebaseio.com",
+  authDomain:"https://firebaseapp.com",
+  databaseURL:"https://firebaseio.com",
   projectId:"kychat-45596",
   storageBucket:"kychat-45596.firebasestorage.app",
   messagingSenderId:"104462848972",
   appId:"1:104462848972:web:7ac49e63008e9a11150369"
 };
-const ADMIN_CODE="changeme";                 // ← à changer (protection légère, côté client)
-const LANG="fr";                              // langue de la voix de secours (navigateur)
+const ADMIN_CODE="changeme";                 // ← à changer
+const LANG="fr";                              // langue de secours
 
 firebase.initializeApp(firebaseConfig);
 const R=firebase.database().ref("alertes");
-const PRESETS={"SAM (classique)":[72,64,128,128],"Petit robot":[92,60,190,190],"Elfe":[72,64,110,160],"Gros pépère":[82,72,110,105],"Mamie":[82,32,145,145],"Extraterrestre":[100,64,150,200]};
+const PRESETS={
+  "EAS NOAA (Monocorde)":{speed:150,pitch:38,range:5,variant:"m1",radio:true},
+  "EAS Grave (Urgence)":{speed:140,pitch:25,range:0,variant:"m3",radio:true},
+  "FastHub (Défaut)":{speed:175,pitch:50,range:50,variant:"m1",radio:false},
+  "Voix Féminine Alerte":{speed:155,pitch:55,range:10,variant:"f1",radio:true}
+};
 const $=s=>document.querySelector(s), uid=()=>Math.random().toString(36).slice(2,9);
 const isAdmin=location.hash==="#admin";
 let S={},cur="header",sel=null,dragging=false,run=0,pend=[],lastTs=0,soundOn=false,meReady=false,first=true;
+
+/* ---------- Chargement de la voix eSpeak (Français) ---------- */
+if(window.meSpeak){
+  meSpeak.loadConfig("https://jsdelivr.net");
+  meSpeak.loadVoice("https://jsdelivr.net",()=>{meReady=true});
+}
 
 /* ---------- titre d'onglet ---------- */
 const T=["🚨 ALERTE D'URGENCE 🚨","⚠️ ATTENTION ⚠️","🔴 NE PAS IGNORER 🔴","📢 MESSAGE IMPORTANT 📢"];
@@ -133,35 +155,47 @@ function renderEls(box,els,edit){
 
 /* ---------- TTS / audio ---------- */
 let ac=null,curSrc=null;
-function initTTS(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}
+function initTTS(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}
 const wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);pend.push(()=>{clearTimeout(t);r()})});
 const aud=u=>new Promise(r=>{const a=new Audio(u);a.onended=a.onerror=()=>r();a.play().catch(()=>r());pend.push(()=>{a.pause();r()})});
-function chunks(t){ // SAM accepte ~250 caractères max par phrase
-  const out=[];let s=t.replace(/\s+/g," ").trim();
-  while(s.length>200){let i=s.lastIndexOf(". ",200);if(i<60)i=s.lastIndexOf(", ",200);if(i<60)i=s.lastIndexOf(" ",200);if(i<1)i=200;out.push(s.slice(0,i+1).trim());s=s.slice(i+1).trim()}
-  if(s)out.push(s);return out;
+
+function getRadioFilter(active){
+  if(!active)return ac.destination;
+  const bp=ac.createBiquadFilter();
+  bp.type="bandpass";bp.frequency.value=1400;bp.Q.value=0.7;
+  const ws=ac.createWaveShaper();
+  const c=new Float32Array(44100);
+  for(let i=0;i<44100;i++){const x=(i*2)/44100-1;c[i]=((3+20)*x*20*(Math.PI/180))/(Math.PI+20*Math.abs(x))}
+  ws.curve=c;bp.connect(ws);ws.connect(ac.destination);
+  return bp;
 }
+
 function say(t){
   const v=S.voice||{};
   return new Promise(async r=>{
     if(!t||!t.trim())return r();
     let dead=false;pend.push(()=>{dead=true;try{curSrc&&curSrc.stop()}catch(e){}r()});
-    if(window.SamJs){
+    if(window.meSpeak&&meReady){
       initTTS();
-      const sam=new SamJs({speed:v.speed??72,pitch:v.pitch??64,throat:v.throat??128,mouth:v.mouth??128});
-      for(const c of chunks(t)){
+      const raw=meSpeak.speak(t,{
+        speed:v.speed??150,
+        pitch:v.pitch??38,
+        range:v.range??5,
+        variant:v.variant||"m1",
+        rawdata:"array"
+      });
+      if(!raw||dead)return r();
+      const u8=new Uint8Array(raw);
+      ac.decodeAudioData(u8.buffer,buf=>{
         if(dead)return;
-        await new Promise(res=>{
-          let buf;try{buf=sam.buf32(c)}catch(e){return res()}
-          if(!buf||!buf.length)return res();
-          const ab=ac.createBuffer(1,buf.length,22050);ab.getChannelData(0).set(buf);
-          const src=ac.createBufferSource();src.buffer=ab;src.connect(ac.destination);curSrc=src;src.onended=res;src.start();
-        });
-      }
-      r();
+        const src=ac.createBufferSource();
+        src.buffer=buf;
+        src.connect(getRadioFilter(v.radio!==false));
+        curSrc=src;src.onended=r;src.start(0);
+      },()=>r());
     }else{
-      console.warn("SamJs introuvable, repli sur la synthèse du navigateur");
-      const u=new SpeechSynthesisUtterance(t);u.lang=LANG;u.onend=u.onerror=()=>r();speechSynthesis.speak(u);
+      console.warn("meSpeak non prêt, repli sur la synthèse du navigateur");
+      const u=new SpeechSynthesisUtterance(t);u.lang=LANG;u.pitch=0.5;u.rate=0.9;u.onend=u.onerror=()=>r();speechSynthesis.speak(u);
     }
   });
 }
@@ -245,7 +279,12 @@ function fillPanel(){
   $("#e_size").value=e?e.size:5;
   $("#e_color").value=e&&e.color||"#ffffff";
   $("#e_bold").checked=!!(e&&e.bold);
-  const v=S.voice||{};$("#v_speed").value=v.speed??72;$("#v_pitch").value=v.pitch??64;$("#v_throat").value=v.throat??128;$("#v_mouth").value=v.mouth??128;
+  const v=S.voice||{};
+  $("#v_variant").value=v.variant||"m1";
+  $("#v_speed").value=v.speed??150;
+  $("#v_pitch").value=v.pitch??38;
+  $("#v_range").value=v.range??5;
+  $("#v_radio").checked=v.radio!==false;
 }
 async function swap(id,dir){
   const a=sorted(),i=a.findIndex(p=>p[0]===id),j=i+dir;if(j<0||j>=a.length)return;
@@ -282,9 +321,11 @@ if(isAdmin){
   $("#e_bold").onchange=e=>upd("bold",e.target.checked);
   $("#e_del").onclick=()=>{if(sel){R.child(pathOf(cur)+"/els/"+sel).remove();sel=null}};
   $("#tts").onchange=e=>R.child(pathOf(cur)+"/tts").set(e.target.value);
-  $("#v_pre").onchange=e=>{const p=PRESETS[e.target.value];if(p)R.child("voice").set({speed:p[0],pitch:p[1],throat:p[2],mouth:p[3]})};
-  [["speed"],["pitch"],["throat"],["mouth"]].forEach(([k])=>$("#v_"+k).onchange=e=>R.child("voice/"+k).set(+e.target.value));
-  $("#ttstest").onclick=()=>{stopAll();say($("#tts").value||"Test de la voix d'alerte.")};
+  $("#v_pre").onchange=e=>{const p=PRESETS[e.target.value];if(p)R.child("voice").set(p)};
+  ["speed","pitch","range"].forEach(k=>$("#v_"+k).onchange=e=>R.child("voice/"+k).set(+e.target.value));
+  $("#v_variant").onchange=e=>R.child("voice/variant").set(e.target.value);
+  $("#v_radio").onchange=e=>R.child("voice/radio").set(e.target.checked);
+  $("#ttstest").onclick=()=>{stopAll();say($("#tts").value||"Ceci est un test du système d'alerte d'urgence.")};
   $("#go").onclick=()=>{if(confirm("Diffuser l'alerte à tout le monde ?"))R.child("live").set({on:true,ts:Date.now()})};
   $("#stop").onclick=()=>{R.child("live").set({on:false,ts:Date.now()});stopAll();idle();scr.classList.remove("preview")};
   $("#prev").onclick=()=>{scr.classList.add("preview");play()};
