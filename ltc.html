@@ -20,8 +20,10 @@
   <input type="range" id="inputIntensite" min="0" max="5" step="0.1" value="1.5">
 
   <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getDatabase, ref, set, update, get } from "https://gstatic.com";
+const base = "https://gstatic.com" + "/firebasejs/10.12.0/";
+const { initializeApp } = await import(base + "firebase-app.js");
+const { getDatabase, ref, set, update, get } = await import(base + "firebase-database.js");
+
 
   const firebaseConfig = {
   apiKey: "AIzaSyDQGmbiwh5LTVq0Wp1q9NrSQzs86vER2XM",
