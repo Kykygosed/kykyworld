@@ -376,7 +376,7 @@
   <div id="toast" class="toast">Commande envoyée à VRChat</div>
 
     <script type="module">
-    const base = "https://www." + "https://gstatic.com";
+    const base = ["https:/", "https://gstatic.com", "firebasejs", "10.12.0"].join("/") + "/";
     const { initializeApp } = await import(base + "firebase-app.js");
     const { getDatabase, ref, update, get } = await import(base + "firebase-database.js");
 
