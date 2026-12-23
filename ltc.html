@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Régie VRChat</title>
+  <style>
+    body { font-family: sans-serif; background: #18181b; color: white; padding: 30px; }
+    button, input { font-size: 16px; padding: 10px; margin: 10px 0; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>Régie Map VRChat</h2>
+
+  <button id="btnPorte">Ouvrir la Porte</button><br>
+
+  <label>Couleur lumière : </label>
+  <input type="color" id="inputCouleur" value="#ffffff"><br>
+
+  <label>Intensité : </label>
+  <input type="range" id="inputIntensite" min="0" max="5" step="0.1" value="1.5">
+
+  <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getDatabase, ref, set, update, get } from "https://gstatic.com";
+
+    const firebaseConfig = {
+      // COLLE TON firebaseConfig ICI
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const regieRef = ref(db, "regie");
+
+    // Création automatique au premier démarrage si la base est vide
+    const snapInit = await get(regieRef);
+    if (!snapInit.exists()) {
+      await set(regieRef, {
+        porte: 0,
+        couleur: "#ffffff",
+        intensite: 1.5
+      });
+    } else {
+      const data = snapInit.val();
+      if (data.couleur) document.getElementById("inputCouleur").value = data.couleur;
+      if (data.intensite !== undefined) document.getElementById("inputIntensite").value = data.intensite;
+    }
+
+    document.getElementById("btnPorte").onclick = async () => {
+      const snap = await get(ref(db, "regie/porte"));
+      const nouveauCompteur = (snap.val() || 0) + 1;
+      update(regieRef, { porte: nouveauCompteur });
+    };
+
+    document.getElementById("inputCouleur").onchange = (e) => {
+      update(regieRef, { couleur: e.target.value });
+    };
+
+    document.getElementById("inputIntensite").onchange = (e) => {
+      update(regieRef, { intensite: parseFloat(e.target.value) });
+    };
+  </script>
+</body>
+</html>
