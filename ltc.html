@@ -2,70 +2,472 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Régie VRChat</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Régie KykyWorld • VRChat</title>
   <style>
-    body { font-family: sans-serif; background: #18181b; color: white; padding: 30px; }
-    button, input { font-size: 16px; padding: 10px; margin: 10px 0; cursor: pointer; }
+    :root {
+      --bg: #09090b;
+      --card: #121216;
+      --card-hover: #18181f;
+      --border: #27272a;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #3b82f6;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: radial-gradient(circle at top, #181824 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--success);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--success);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 18px;
+      font-weight: 700;
+    }
+
+    .door-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .door-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: #17171d;
+      border: 1px solid var(--border);
+      padding: 16px;
+      border-radius: 12px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .door-item:hover {
+      background: var(--card-hover);
+      border-color: #3f3f46;
+    }
+
+    .door-info h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .door-tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+
+    .tag-danger {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.25);
+    }
+
+    .tag-warning {
+      background: rgba(245, 158, 11, 0.12);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+
+    .tag-normal {
+      background: rgba(161, 161, 170, 0.12);
+      color: var(--muted);
+    }
+
+    .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.1s, filter 0.2s;
+    }
+
+    .btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+    }
+
+    .btn-warning {
+      background: #d97706;
+    }
+
+    .btn-all {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px;
+      background: linear-gradient(135deg, #059669, #10b981);
+      font-size: 0.95rem;
+    }
+
+    .light-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (max-width: 540px) {
+      .light-grid { grid-template-columns: 1fr; }
+      .door-item { flex-direction: column; align-items: stretch; }
+    }
+
+    .control-box {
+      background: #17171d;
+      border: 1px solid var(--border);
+      padding: 16px;
+      border-radius: 12px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      cursor: pointer;
+      background: none;
+    }
+
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    input[type="color"]::-webkit-color-swatch {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .presets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preset-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    .preset-dot:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #18181b;
+      border: 1px solid var(--success);
+      color: var(--text);
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
   </style>
 </head>
 <body>
-  <h2>Régie Map VRChat</h2>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Régie KykyWorld</h1>
+        <p>Panneau de contrôle en direct • Instance VRChat</p>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        Connecté
+      </div>
+    </header>
 
-  <button id="btnPorte">Ouvrir la Porte</button><br>
+    <div class="section">
+      <div class="section-title">Contrôle des Accès & Portes</div>
+      <div class="door-list">
+        <div class="door-item">
+          <div class="door-info">
+            <h3>Porte Principale</h3>
+            <span class="door-tag tag-danger">⚠️ La partie privée de la map sera compromise</span>
+          </div>
+          <button id="btnPorte1" class="btn btn-danger">Ouvrir</button>
+        </div>
 
-  <label>Couleur lumière : </label>
-  <input type="color" id="inputCouleur" value="#ffffff"><br>
+        <div class="door-item">
+          <div class="door-info">
+            <h3>Porte du BedRP</h3>
+            <span class="door-tag tag-warning">🔒 Personnel autorisé seulement</span>
+          </div>
+          <button id="btnPorte2" class="btn btn-warning">Ouvrir</button>
+        </div>
 
-  <label>Intensité : </label>
-  <input type="range" id="inputIntensite" min="0" max="5" step="0.1" value="1.5">
+        <div class="door-item">
+          <div class="door-info">
+            <h3>Porte 3</h3>
+            <span class="door-tag tag-normal">Accès standard</span>
+          </div>
+          <button id="btnPorte3" class="btn">Ouvrir</button>
+        </div>
+      </div>
 
-  <script type="module">
-const base = "https://www." + "gstatic.com/firebasejs/10.12.0/";
-const { initializeApp } = await import(base + "firebase-app.js");
-const { getDatabase, ref, set, update, get } = await import(base + "firebase-database.js");
+      <button id="btnToutesPortes" class="btn btn-all">🔓 Déverrouiller toutes les portes</button>
+    </div>
 
+    <div class="section">
+      <div class="section-title">Éclairage de la Map</div>
+      <div class="light-grid">
+        <div class="control-box">
+          <div class="control-header">
+            <span>Couleur</span>
+            <span id="valCouleur" style="color: var(--muted); font-family: monospace;">#FFFFFF</span>
+          </div>
+          <div class="color-row">
+            <input type="color" id="inputCouleur" value="#ffffff">
+            <div class="presets">
+              <div class="preset-dot" style="background:#ffffff" data-color="#ffffff" title="Blanc"></div>
+              <div class="preset-dot" style="background:#3b82f6" data-color="#3b82f6" title="Bleu"></div>
+              <div class="preset-dot" style="background:#a855f7" data-color="#a855f7" title="Violet"></div>
+              <div class="preset-dot" style="background:#ef4444" data-color="#ef4444" title="Alerte Rouge"></div>
+              <div class="preset-dot" style="background:#f59e0b" data-color="#f59e0b" title="Chaud"></div>
+            </div>
+          </div>
+        </div>
 
+        <div class="control-box">
+          <div class="control-header">
+            <span>Intensité</span>
+            <span id="valIntensite" style="color: var(--accent);">1.5</span>
+          </div>
+          <input type="range" id="inputIntensite" min="0" max="5" step="0.1" value="1.5">
+        </div>
+      </div>
+    </div>
+  </div>
 
-  const firebaseConfig = {
-  apiKey: "AIzaSyDQGmbiwh5LTVq0Wp1q9NrSQzs86vER2XM",
-  authDomain: "kychat-45596.firebaseapp.com",
-  databaseURL: "https://kychat-45596-default-rtdb.firebaseio.com",
-  projectId: "kychat-45596",
-  storageBucket: "kychat-45596.firebasestorage.app",
-  messagingSenderId: "104462848972",
-  appId: "1:104462848972:web:7ac49e63008e9a11150369"
-};
+  <div id="toast" class="toast">Commande envoyée à VRChat</div>
+
+    <script type="module">
+    const base = "https://www." + "https://gstatic.com";
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const { getDatabase, ref, update, get } = await import(base + "firebase-database.js");
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDQGmbiwh5LTVq0Wp1q9NrSQzs86vER2XM",
+      authDomain: "https://firebaseapp.com",
+      databaseURL: "https://kychat-45596-default-rtdb" + ".firebaseio.com",
+      projectId: "kychat-45596",
+      storageBucket: "kychat-45596.firebasestorage.app",
+      messagingSenderId: "104462848972",
+      appId: "1:104462848972:web:7ac49e63008e9a11150369"
+    };
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
     const regieRef = ref(db, "regie");
 
-    // Création automatique au premier démarrage si la base est vide
-    const snapInit = await get(regieRef);
-    if (!snapInit.exists()) {
-      await set(regieRef, {
-        porte: 0,
-        couleur: "#ffffff",
-        intensite: 1.5
-      });
-    } else {
-      const data = snapInit.val();
-      if (data.couleur) document.getElementById("inputCouleur").value = data.couleur;
-      if (data.intensite !== undefined) document.getElementById("inputIntensite").value = data.intensite;
+    function notifier(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => toast.classList.remove("show"), 2500);
     }
 
-    document.getElementById("btnPorte").onclick = async () => {
-      const snap = await get(ref(db, "regie/porte"));
+    const snapInit = await get(regieRef);
+    const data = snapInit.exists() ? snapInit.val() : {};
+    await update(regieRef, {
+      porte1: data.porte1 ?? 0,
+      porte2: data.porte2 ?? 0,
+      porte3: data.porte3 ?? 0,
+      couleur: data.couleur ?? "#ffffff",
+      intensite: data.intensite ?? 1.5
+    });
+
+    const inputCouleur = document.getElementById("inputCouleur");
+    const valCouleur = document.getElementById("valCouleur");
+    const inputIntensite = document.getElementById("inputIntensite");
+    const valIntensite = document.getElementById("valIntensite");
+
+    if (data.couleur) {
+      inputCouleur.value = data.couleur;
+      valCouleur.textContent = data.couleur.toUpperCase();
+    }
+    if (data.intensite !== undefined) {
+      inputIntensite.value = data.intensite;
+      valIntensite.textContent = data.intensite;
+    }
+
+    async function ouvrirPorte(nomCle, label) {
+      const snap = await get(ref(db, "regie/" + nomCle));
       const nouveauCompteur = (snap.val() || 0) + 1;
-      update(regieRef, { porte: nouveauCompteur });
+      await update(regieRef, { [nomCle]: nouveauCompteur });
+      notifier("✓ " + label + " déclenchée");
+    }
+
+    document.getElementById("btnPorte1").onclick = () => ouvrirPorte("porte1", "Porte Principale");
+    document.getElementById("btnPorte2").onclick = () => ouvrirPorte("porte2", "Porte BedRP");
+    document.getElementById("btnPorte3").onclick = () => ouvrirPorte("porte3", "Porte 3");
+
+    document.getElementById("btnToutesPortes").onclick = async () => {
+      const snap = await get(regieRef);
+      const val = snap.val() || {};
+      await update(regieRef, {
+        porte1: (val.porte1 || 0) + 1,
+        porte2: (val.porte2 || 0) + 1,
+        porte3: (val.porte3 || 0) + 1
+      });
+      notifier("✓ Toutes les portes déverrouillées");
     };
 
-    document.getElementById("inputCouleur").onchange = (e) => {
-      update(regieRef, { couleur: e.target.value });
+    function appliquerCouleur(hex) {
+      inputCouleur.value = hex;
+      valCouleur.textContent = hex.toUpperCase();
+      update(regieRef, { couleur: hex });
+      notifier("✓ Couleur mise à jour (" + hex.toUpperCase() + ")");
+    }
+
+    inputCouleur.onchange = (e) => appliquerCouleur(e.target.value);
+
+    document.querySelectorAll(".preset-dot").forEach(dot => {
+      dot.onclick = () => appliquerCouleur(dot.dataset.color);
+    });
+
+    inputIntensite.oninput = (e) => {
+      valIntensite.textContent = e.target.value;
     };
 
-    document.getElementById("inputIntensite").onchange = (e) => {
+    inputIntensite.onchange = (e) => {
       update(regieRef, { intensite: parseFloat(e.target.value) });
+      notifier("✓ Intensité réglée à " + e.target.value);
     };
   </script>
 </body>
